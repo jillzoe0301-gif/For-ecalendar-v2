@@ -4,9 +4,7 @@
   #app .overview-quick-group-bar{display:none!important}
   #overviewFilterForm .dc-mobile-summary{display:none}
   #overviewFilterForm .dc-desktop-summary{display:inline}
-  #overviewFilterForm.overview-filter-panel-compact{padding:10px 12px!important;margin:0 0 10px!important}
-  #overviewFilterForm .overview-filter-compact-row{display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important}
-  #overviewFilterForm .compact-filter-control{flex:1 1 120px!important;min-width:100px!important;max-width:none!important}
+  #overviewFilterForm.overview-filter-panel-compact{grid-template-columns:minmax(0,1fr)!important;padding:10px 12px!important;margin:0 0 10px!important}
   #overviewFilterForm .compact-field-label{display:none!important}
   #overviewFilterForm .compact-summary{font-size:12px!important;padding:5px 0 0!important}
   #overviewFilterForm .compact-check-panel{display:none!important}
@@ -65,8 +63,13 @@
 /* Confirmed desktop Plan A: a compact shared grid, without moving native inputs. */
 .dc-status-badge{display:none}
 @media (min-width:769px) and (pointer:fine) {
-  #overviewFilterForm.overview-filter-panel-compact .overview-filter-compact-row{display:flex!important;flex-wrap:nowrap!important;gap:8px!important;align-items:center!important}
-  #overviewFilterForm .overview-filter-compact-row > .compact-filter-control{flex:0 1 132px!important;width:132px!important;min-width:0!important;max-width:132px!important;margin:0!important}
+  #overviewFilterForm.overview-filter-panel-compact .overview-filter-compact-row{display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important}
+  #overviewFilterForm .overview-filter-compact-row > .compact-filter-control{flex:none!important;width:max-content!important;min-width:0!important;max-width:none!important;margin:0!important}
+  #overviewFilterForm .compact-filter-control :is(summary,select) {
+    width:max-content!important; min-width:6em!important; max-width:none!important;
+    box-sizing:border-box; white-space:nowrap!important;
+  }
+  #overviewFilterForm .compact-sort-select select { padding-inline-end:2em!important }
   #overviewFilterForm .overview-filter-compact-row > #resetOverviewFilterBtn{flex:0 0 auto!important;align-self:center!important;min-width:0!important;width:auto!important;max-width:none!important;margin:0!important;padding:5px 9px!important;background:transparent!important;border:0!important;box-shadow:none!important;color:#626f88!important;white-space:nowrap!important}
   #overviewFilterForm #resetOverviewFilterBtn::before{content:'↻';margin-right:4px;font-size:16px}
   .dc-multi-footer{border-top:1px solid #e5e7ef;padding-top:7px;justify-content:flex-start!important;gap:5px!important;flex-wrap:nowrap}
