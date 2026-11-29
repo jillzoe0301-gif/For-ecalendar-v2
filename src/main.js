@@ -7431,6 +7431,7 @@ function renderApp() {
     })
   }
 
+  document.querySelector('#dcSearchResetBtn')?.addEventListener('click', () => resetSearchBtn?.click())
   const searchForm = document.querySelector('#searchForm')
   if (searchForm) {
     searchForm.addEventListener('submit', event => {
@@ -8626,10 +8627,43 @@ function buildStaffSearchOptions() {
 }
 
 
+function renderDesktopSearchTable(rows) {
+  // Keep the same authorised display configuration and metadata as the mobile list.
+  const ordered = [...rows].sort((a, b) => String(b.start_date || '').localeCompare(String(a.start_date || '')))
+  return `<div class="dc-search-table-wrap"><table class="dc-search-table">
+    <thead><tr><th>日期</th><th>行程類別</th><th>行程標題</th><th>執行人員</th><th>狀態</th><th>操作</th></tr></thead>
+    <tbody>${ordered.map(row => {
+      const config = getScheduleCardDisplayConfig(row, 'search')
+      const title = config.variant === 'field' ? `外務｜${config.titleText}` : config.summaryText || config.titleText || '-'
+      const titleOnly = ['service-followup-tracking', 'transfer-reminder'].includes(config.variant)
+      const category = !titleOnly ? (isFactoryStationSchedule(row) ? '駐廠' : getScheduleRowCategoryDisplayLabel(row) || config.typeLabel || '-') : '—'
+      const people = getSchedulePeopleDisplayConfig(row, 'search')
+      const showPerson = !titleOnly && (config.showAssignee || ['service-simple', 'field', 'meeting-room'].includes(config.variant) && people.showAssignee)
+      const meta = []
+      if (isVehicleMaintenanceSchedule(row)) {
+        const replacement = getVehicleMaintenanceReplacementCarText(row)
+        if (replacement) meta.push(`代步車：${replacement}`)
+      }
+      if (config.showCustomer && config.customerText) meta.push(config.customerText)
+      if (config.showLocation && config.locationText) meta.push(config.locationText)
+      if (config.showItem && config.itemText) meta.push(`項目：${config.itemText}`)
+      const status = !titleOnly && (config.showStatus || config.variant === 'meeting-room') ? config.statusText || '' : ''
+      return `<tr>
+        <td class="dc-search-date">${escapeHtml(row.start_date || '-')}</td>
+        <td>${escapeHtml(category)}</td>
+        <td><strong>${escapeHtml(title)}</strong>${meta.length ? `<small>${escapeHtml(meta.join('｜'))}</small>` : ''}${config.specialBadges ? `<div class="search-result-card-badges">${config.specialBadges}</div>` : ''}</td>
+        <td>${showPerson && people.assigneeText ? escapeHtml(people.assigneeText) : '—'}</td>
+        <td>${status ? `<span class="dc-field-status ${['已完成','已結案','完成'].includes(status) ? 'is-done' : status.includes('取消') ? 'is-cancelled' : 'is-active'}">${escapeHtml(status)}</span>` : '—'}</td>
+        <td><button class="small-secondary-btn" data-view-schedule="${escapeHtml(row.schedule_id || '')}">查看</button></td>
+      </tr>`
+    }).join('')}</tbody></table></div>`
+}
+
 function renderSearchResultList(rows, emptyText) {
   if (!rows.length) return `<div class="empty-state">${emptyText}</div>`
 
   return `
+    ${renderDesktopSearchTable(rows)}
     <div class="search-result-list">
       ${rows.map(row => {
         const displayConfig = getScheduleCardDisplayConfig(row, 'search')
@@ -8733,6 +8767,7 @@ function renderSearchPage() {
         </label>
 
         <button type="submit" class="primary-btn desktop-search-submit">搜尋</button>
+        <button type="button" class="secondary-btn dc-search-reset" id="dcSearchResetBtn">重設</button>
       </div>
     </form>
 
