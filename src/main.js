@@ -19859,7 +19859,10 @@ function renderOverviewSortedCellContent({ staffId = '', dateKey = '', dayRows =
   }
 
   uniqueScheduleRows(dayMark?.leaveRows || []).forEach(row => {
-    pushOverviewSortedContentItem(items, row, renderLeaveReturnDayMark([row], dateKey, variant), dateKey)
+    const card = isContinuousDateSchedule(row) && row.start_date !== dateKey && variant === 'overview'
+      ? renderWeekScheduleCard({ ...row, __viewer_staff_id: staffId, __occurrenceDate: dateKey }, dateKey)
+      : renderLeaveReturnDayMark([row], dateKey, variant)
+    pushOverviewSortedContentItem(items, row, card, dateKey)
   })
 
   uniqueScheduleRows(getStaffAdministrativeReminderRowsForDate(staffId, dateKey)).forEach(row => {
