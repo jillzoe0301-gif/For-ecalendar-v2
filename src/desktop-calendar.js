@@ -185,7 +185,7 @@ const filterTitles = {category: '類別', staffId: '執行者', status: '狀態'
 
 function openListFilter(select, trigger, title) {
   const staff = select.name === 'staffId'
-  const host = select.closest('.mobile-search-page, .mobile-assigned-page')
+  const host = select.closest('.content-card')
   popup(trigger, host, title, (panel, dismiss) => {
     panel.classList.add('dc-list-filter-popup')
     const list = el('div', 'dc-options')
@@ -193,9 +193,9 @@ function openListFilter(select, trigger, title) {
       const groups = new Map()
       for (const option of select.options) {
         const text = option.textContent.trim()
-        if (!text.toLowerCase().includes(query)) continue
+        if (!(text + ' ' + (option.dataset.department || '')).toLowerCase().includes(query)) continue
         const [label, department] = staff ? text.split('｜') : [text]
-        const group = department || ''
+        const group = department || option.dataset.department || ''
         if (!groups.has(group)) groups.set(group, [])
         groups.get(group).push({option, label})
       }
@@ -219,7 +219,7 @@ function openListFilter(select, trigger, title) {
       }
       if (!list.children.length) list.append(el('p', 'dc-count', '沒有符合的選項'))
     }
-    if (staff || select.name === 'category') search(panel, staff ? '搜尋姓名或部門' : '搜尋類別', draw)
+    if (staff || ['category', 'scheduleType', 'department'].includes(select.name)) search(panel, staff ? '搜尋姓名或部門' : '搜尋' + title, draw)
     panel.append(list)
     draw('')
     if (!panel.querySelector('input')) list.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
@@ -227,7 +227,9 @@ function openListFilter(select, trigger, title) {
 }
 
 export function bindDesktopListFilters() {
-  for (const select of document.querySelectorAll('#searchForm select, #assignedTrackingCompletedFilter')) {
+  const report = document.querySelector('form[data-desktop-report]')
+  if (report) bindReportLayout(report)
+  for (const select of document.querySelectorAll('#searchForm select, #assignedTrackingCompletedFilter, [data-desktop-report] select')) {
     const binding = listFilterBindings.get(select)
     if (!listFilterBreakpoint.matches) {
       if (binding) {
@@ -239,7 +241,9 @@ export function bindDesktopListFilters() {
       continue
     }
     if (binding) { binding.sync(); continue }
-    const title = filterTitles[select.name] || '完成狀態'
+    const title = select.closest('form[data-desktop-report]')
+      ? select.closest('label').firstChild.textContent.trim()
+      : filterTitles[select.name] || '完成狀態'
     const trigger = button('', 'dc-trigger dc-list-filter')
     const sync = () => {
       const value = select.selectedOptions[0]?.textContent.split('｜')[0] || '請選擇'
@@ -261,3 +265,67 @@ export function bindDesktopListFilters() {
   }
 }
 listFilterBreakpoint.addEventListener('change', bindDesktopListFilters)
+
+const reportLayouts = new WeakMap()
+const activeReportViews = new Map()
+
+function bindReportLayout(form) {
+  const restore = reportLayouts.get(form)
+  if (!listFilterBreakpoint.matches) {
+    if (restore) { restore(); reportLayouts.delete(form) }
+    return
+  }
+  if (restore) return
+
+  const page = form.closest('.content-card')
+  const kind = form.dataset.desktopReport
+  const stats = kind === 'stats'
+  const actions = page.querySelector('.toolbar-actions')
+  const reset = actions.querySelector(stats ? '#resetStatsFilterBtn' : '#resetServiceRecordFilterBtn')
+  const download = form.querySelector(stats ? '#downloadStatsMonthDetailBtn' : '#downloadServiceRecordMonthDetailBtn')
+  const sections = [...page.querySelectorAll(':scope > .clean-stats-section')]
+  const views = sections.map(section => [section])
+  if (!stats) {
+    const heading = page.querySelector(':scope > .section-title-row')
+    if (heading && heading.nextElementSibling) views.push([heading, heading.nextElementSibling])
+  }
+  if (!reset || !download || views.length !== 3) return
+
+  const resetSlot = document.createComment('report reset')
+  const downloadSlot = document.createComment('report download')
+  reset.before(resetSlot)
+  download.before(downloadSlot)
+  const originalLabel = reset.textContent
+  reset.textContent = '重設'
+  reset.type = 'button'
+  form.append(reset)
+  actions.prepend(download)
+
+  const names = stats ? ['行程類型', '部門', '人員'] : ['人員', '部門', '紀錄單明細']
+  const nav = el('div', 'dc-report-views')
+  nav.setAttribute('role','group')
+  nav.setAttribute('aria-label','報表檢視')
+  const selectView = index => {
+    activeReportViews.set(kind, index)
+    views.forEach((nodes, i) => {
+      nodes.forEach(node => node.classList.toggle('dc-report-inactive', i !== index))
+      nav.children[i].setAttribute('aria-pressed', String(i === index))
+    })
+  }
+  names.forEach((label, index) => {
+    const tab = button(label, 'dc-button')
+    tab.onclick = () => selectView(index)
+    nav.append(tab)
+  })
+  if (stats) form.before(nav)
+  else sections[0].before(nav)
+  selectView(activeReportViews.get(kind) || 0)
+
+  reportLayouts.set(form, () => {
+    nav.remove()
+    views.flat().forEach(node => node.classList.remove('dc-report-inactive'))
+    resetSlot.replaceWith(reset)
+    downloadSlot.replaceWith(download)
+    reset.textContent = originalLabel
+  })
+}

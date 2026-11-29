@@ -8636,7 +8636,7 @@ function renderDesktopSearchTable(rows) {
         <td class="dc-search-date">${escapeHtml(row.start_date || '-')}</td>
         <td>${escapeHtml(category)}</td>
         <td><strong>${escapeHtml(title)}</strong>${meta.length ? `<small>${escapeHtml(meta.join('｜'))}</small>` : ''}${config.specialBadges ? `<div class="search-result-card-badges">${config.specialBadges}</div>` : ''}</td>
-        <td>${showPerson && people.assigneeText ? escapeHtml(people.assigneeText) : '—'}</td>
+        <td>${showPerson && people.assigneeText ? (people.assigneeNames.length ? people.assigneeNames : [people.assigneeText]).map(name => `<span class="dc-search-person">${escapeHtml(name)}</span>`).join('、<wbr>') : '—'}</td>
         <td>${status ? `<span class="dc-field-status ${['已完成','已結案','完成'].includes(status) ? 'is-done' : status.includes('取消') ? 'is-cancelled' : 'is-active'}">${escapeHtml(status)}</span>` : '—'}</td>
         <td><button class="small-secondary-btn" data-view-schedule="${escapeHtml(row.schedule_id || '')}">查看</button></td>
       </tr>`
@@ -13241,7 +13241,7 @@ function getStatsStaffOptionsHtml() {
   return `<option value="全部" ${effectiveStaffId === '全部' ? 'selected' : ''}>全部翻譯</option>` +
     getActiveStatsTranslatorStaffRows()
       .map(staff => `
-        <option value="${staff.staff_id}" ${effectiveStaffId === staff.staff_id ? 'selected' : ''}>${escapeHtml(staff.name || '-')}</option>
+        <option data-department="${escapeHtml(staff.department_name || '')}" value="${staff.staff_id}" ${effectiveStaffId === staff.staff_id ? 'selected' : ''}>${escapeHtml(staff.name || '-')}</option>
       `).join('')
 }
 
@@ -13627,7 +13627,7 @@ function renderStatsFilterForm() {
   const departmentOptions = buildServiceRecordOptionList(getStatsDepartmentOptions(), statsFilters.department)
   const categoryOptions = buildServiceRecordOptionList(getStatsCategoryOptions(), statsFilters.category)
   return `
-    <form id="statsFilterForm" class="stats-filter-panel clean-stats-filter">
+    <form id="statsFilterForm" data-desktop-report="stats" class="stats-filter-panel clean-stats-filter">
       <label>年份<select name="yearValue">${getReportYearOptions(statsFilters.yearValue)}</select></label>
       <label>月份<select name="monthNumber">${getReportMonthOptions(statsFilters.monthNumber)}</select></label>
       <label>部門<select name="department">${departmentOptions}</select></label>
@@ -24673,10 +24673,10 @@ function renderServiceRecordFilterForm(onlyMine = false) {
     .join('')
   const departmentOptions = buildServiceRecordOptionList(getServiceRecordDepartmentOptions(), serviceRecordFilters.department || '全部')
   const typeOptions = buildServiceRecordOptionList(getServiceRecordTypeOptions(), serviceRecordFilters.scheduleType || '全部')
-  const staffOptions = onlyMine ? '' : `<label>翻譯 / 人員<select name="staffId"><option value="全部" ${serviceRecordFilters.staffId === '全部' ? 'selected' : ''}>全部人員</option>${staffList.map(staff => `<option value="${staff.staff_id}" ${serviceRecordFilters.staffId === staff.staff_id ? 'selected' : ''}>${escapeHtml(staff.name || '-')}</option>`).join('')}</select></label>`
+  const staffOptions = onlyMine ? '' : `<label>翻譯 / 人員<select name="staffId"><option value="全部" ${serviceRecordFilters.staffId === '全部' ? 'selected' : ''}>全部人員</option>${staffList.map(staff => `<option data-department="${escapeHtml(staff.department_name || '')}" value="${staff.staff_id}" ${serviceRecordFilters.staffId === staff.staff_id ? 'selected' : ''}>${escapeHtml(staff.name || '-')}</option>`).join('')}</select></label>`
   const departmentField = onlyMine ? '' : `<label>部門<select name="department">${departmentOptions}</select></label>`
   return `
-    <form id="serviceRecordFilterForm" class="service-record-filter service-record-filter-upgraded">
+    <form id="serviceRecordFilterForm" ${onlyMine ? '' : 'data-desktop-report="records"'} class="service-record-filter service-record-filter-upgraded">
       <label>年份<select name="yearValue">${getReportYearOptions(serviceRecordFilters.yearValue)}</select></label>
       <label>月份<select name="monthNumber">${getReportMonthOptions(serviceRecordFilters.monthNumber)}</select></label>
       <label>狀態<select name="status">${statusOptions}</select></label>
