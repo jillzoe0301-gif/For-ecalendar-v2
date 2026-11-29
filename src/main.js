@@ -7,7 +7,7 @@ import './schedule-detail-plan-a.css'
 import './mobile-modal-safe.css'
 import './holiday-birthday-login.css'
 import './desktop-calendar.css'
-import { bindDesktopOverview } from './desktop-calendar.js'
+import { bindDesktopOverview, bindDesktopListFilters } from './desktop-calendar.js'
 import { getHolidayEntries, renderHolidayLabels, bindHolidayDetails } from './holiday-calendar.js'
 import { enhanceSchedulePlanA } from './schedule-plan-a.js'
 import versionInfoIcon from './assets/version-info-icon.png'
@@ -7420,6 +7420,7 @@ function renderApp() {
   }
 
   document.querySelector('#dcSearchResetBtn')?.addEventListener('click', () => resetSearchBtn?.click())
+  bindDesktopListFilters()
   const searchForm = document.querySelector('#searchForm')
   if (searchForm) {
     searchForm.addEventListener('submit', event => {

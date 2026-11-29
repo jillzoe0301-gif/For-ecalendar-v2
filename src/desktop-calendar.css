@@ -331,3 +331,34 @@
   #searchForm .desktop-search-submit{grid-column:3;grid-row:2}
   #searchForm .dc-search-reset{grid-column:4;grid-row:2}
 }
+
+@media (min-width:769px) and (pointer:fine) {
+  #searchForm .dc-list-source, .assigned-tracking-filter-control .dc-list-source {display:none!important}
+  .dc-list-filter {height:34px; overflow:hidden}
+  .dc-list-filter-popup .dc-option {border-color:transparent!important}
+  .dc-list-filter-popup .dc-option:hover, .dc-list-filter-popup .dc-option:focus-visible {background:#f0f2ff!important}
+  .dc-list-filter-popup .dc-option-heading {background:#f4f5fa; color:#53617b}
+  .mobile-assigned-page .assigned-tracking-summary,
+  .mobile-assigned-page .desktop-tracking-status,
+  .mobile-assigned-page .assigned-tracking-alert {display:none!important}
+  .mobile-assigned-page .assigned-tracking-filter-control {min-width:145px}
+  .mobile-assigned-page .assigned-tracking-row {grid-template-columns:minmax(104px,auto) minmax(0,1fr) auto; border-radius:9px; padding:10px 14px; opacity:1!important}
+  .mobile-assigned-page .assigned-tracking-main {min-width:0; overflow-wrap:anywhere; border-left:1px solid #e1e5ef; padding-left:14px}
+  .mobile-assigned-page .assigned-tracking-row.is-overdue:not(.is-completed) {background:#fffdf8!important; border-color:#e8dfd2!important; border-left:3px solid #dda452!important}
+  .mobile-assigned-page .mobile-tracking-status {display:inline-flex!important; padding:3px 9px; color:#4954bd!important; background:#eef0ff; border-radius:10px; font-size:12px; font-weight:650}
+  .mobile-assigned-page .is-overdue-status {color:#955012!important; background:#fff0da}
+  .mobile-assigned-page .is-completed-status {color:#596680!important; background:#e9edf3}
+  .schedule-detail-plan-a-backdrop .sd-desktop-detail {display:none}
+  .schedule-detail-plan-a-backdrop .sd-mobile-detail {display:grid; gap:10px}
+  .schedule-detail-plan-a-backdrop .schedule-view-modal {display:flex; flex-direction:column; width:min(760px,94vw); max-height:90vh; padding:0; overflow:hidden}
+  .schedule-detail-plan-a-backdrop .schedule-view-modal-header {background:#525ae2; padding:11px 18px; margin:0; color:#fff; flex:none}
+  .schedule-detail-plan-a-backdrop .schedule-view-modal-header :is(h3,button) {color:#fff}
+  .schedule-detail-plan-a-backdrop .schedule-view-modal-header button {background:#ffffff22}
+  .schedule-detail-plan-a-backdrop .schedule-view-modal-content {min-height:0; overflow:auto; padding:14px 18px}
+  .schedule-detail-plan-a-backdrop .sd-head {border:0; padding:0}
+  .schedule-detail-plan-a-backdrop .sd-title-row {justify-content:flex-start; align-items:center}
+  .schedule-detail-plan-a-backdrop .sd-title-row h3 {flex:0 1 auto}
+  .schedule-detail-plan-a-backdrop .sd-head-meta {display:flex; flex-wrap:wrap; gap:4px 18px; padding:8px 12px}
+  .schedule-detail-plan-a-backdrop .sd-head-meta .sd-info-line {display:flex; flex-wrap:wrap; align-items:baseline; border:0; gap:6px; padding:0}
+  .schedule-detail-plan-a-backdrop .schedule-view-modal-actions {flex:none; margin:0; padding:10px 18px; border-top:1px solid #e0e3ef}
+}

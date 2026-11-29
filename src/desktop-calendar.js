@@ -178,3 +178,86 @@ export function bindDesktopOverview(form){
     })
   }
 }
+
+const listFilterBreakpoint = matchMedia('(min-width:769px) and (pointer:fine)')
+const listFilterBindings = new WeakMap()
+const filterTitles = {category: '類別', staffId: '執行者', status: '狀態'}
+
+function openListFilter(select, trigger, title) {
+  const staff = select.name === 'staffId'
+  const host = select.closest('.mobile-search-page, .mobile-assigned-page')
+  popup(trigger, host, title, (panel, dismiss) => {
+    panel.classList.add('dc-list-filter-popup')
+    const list = el('div', 'dc-options')
+    const draw = query => {
+      const groups = new Map()
+      for (const option of select.options) {
+        const text = option.textContent.trim()
+        if (!text.toLowerCase().includes(query)) continue
+        const [label, department] = staff ? text.split('｜') : [text]
+        const group = department || ''
+        if (!groups.has(group)) groups.set(group, [])
+        groups.get(group).push({option, label})
+      }
+      list.replaceChildren()
+      for (const [group, entries] of groups) {
+        if (group) list.append(el('div', 'dc-option-heading', group))
+        for (const {option, label} of entries) {
+          const item = button(label, 'dc-option')
+          item.disabled = option.disabled
+          item.setAttribute('aria-label', label)
+          item.setAttribute('aria-pressed', String(option.selected))
+          item.onclick = () => {
+            select.value = option.value
+            dismiss()
+            trigger.focus()
+            change(select)
+            if (!trigger.isConnected) document.querySelector('#assignedTrackingCompletedFilter + .dc-list-filter')?.focus()
+          }
+          list.append(item)
+        }
+      }
+      if (!list.children.length) list.append(el('p', 'dc-count', '沒有符合的選項'))
+    }
+    if (staff || select.name === 'category') search(panel, staff ? '搜尋姓名或部門' : '搜尋類別', draw)
+    panel.append(list)
+    draw('')
+    if (!panel.querySelector('input')) list.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
+  }, true)
+}
+
+export function bindDesktopListFilters() {
+  for (const select of document.querySelectorAll('#searchForm select, #assignedTrackingCompletedFilter')) {
+    const binding = listFilterBindings.get(select)
+    if (!listFilterBreakpoint.matches) {
+      if (binding) {
+        binding.trigger.remove()
+        select.classList.remove('dc-list-source')
+        select.removeEventListener('change', binding.sync)
+        listFilterBindings.delete(select)
+      }
+      continue
+    }
+    if (binding) { binding.sync(); continue }
+    const title = filterTitles[select.name] || '完成狀態'
+    const trigger = button('', 'dc-trigger dc-list-filter')
+    const sync = () => {
+      const value = select.selectedOptions[0]?.textContent.split('｜')[0] || '請選擇'
+      trigger.textContent = value
+      trigger.setAttribute('aria-label', title + '：' + value)
+      trigger.disabled = select.disabled
+    }
+    trigger.setAttribute('aria-haspopup', 'dialog')
+    trigger.setAttribute('aria-expanded', 'false')
+    trigger.onclick = event => {
+      event.preventDefault()
+      openListFilter(select, trigger, title)
+    }
+    select.classList.add('dc-list-source')
+    select.after(trigger)
+    select.addEventListener('change', sync)
+    listFilterBindings.set(select, {trigger, sync})
+    sync()
+  }
+}
+listFilterBreakpoint.addEventListener('change', bindDesktopListFilters)
