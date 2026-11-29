@@ -355,6 +355,16 @@
   .schedule-detail-plan-a-backdrop .schedule-view-modal-header :is(h3,button) {color:#fff}
   .schedule-detail-plan-a-backdrop .schedule-view-modal-header button {background:#ffffff22}
   .schedule-detail-plan-a-backdrop .schedule-view-modal-content {min-height:0; overflow:auto; padding:14px 18px}
+  .schedule-detail-plan-a-backdrop .sd-section-body {
+    --detail-label-width: 7rem;
+    text-align: left;
+  }
+  .schedule-detail-plan-a-backdrop .sd-section-body .sd-info-line {
+    grid-template-columns: var(--detail-label-width) minmax(0, 1fr);
+  }
+  .schedule-detail-plan-a-backdrop .sd-section-body .sd-address {
+    grid-template-columns: var(--detail-label-width) minmax(0, 1fr) auto;
+  }
   .schedule-detail-plan-a-backdrop .sd-head {border:0; padding:0}
   .schedule-detail-plan-a-backdrop .sd-title-row {justify-content:flex-start; align-items:center}
   .schedule-detail-plan-a-backdrop .sd-title-row h3 {flex:0 1 auto}
