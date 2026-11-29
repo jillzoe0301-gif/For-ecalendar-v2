@@ -504,3 +504,25 @@
   .options-desktop .option-editor-panel,.options-desktop .option-system {padding:10px}
   .option-picker [role=group] {grid-template-columns:minmax(0,1fr)}
 }
+
+#app .management-main > .topbar,#app .management-main > .content-card {width:100%;max-width:none;margin-inline:0;box-sizing:border-box}
+.management-main {min-width:0}
+.management-tabs {display:flex;gap:4px;border-bottom:1px solid #dce2ee;margin:0 0 16px}
+.management-tabs button {width:auto;padding:8px 16px;background:transparent;color:#515e78;font:inherit;font-weight:650;border:0;border-bottom:3px solid transparent;cursor:pointer}
+.management-tabs button[aria-current] {color:#4155c5;border-color:#596bea}
+.management-health-actions,.backup-item-picker {display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:10px 0}
+.backup-item-picker label {display:grid;gap:4px;flex:1 1 10em;min-width:0;font-weight:650}
+.backup-item-picker select {width:100%}
+.management-health {display:grid;gap:10px;min-width:0}
+.management-health h3,.management-health h4 {margin:0}
+.management-checks,.health-disclosure {border:1px solid #dce2ee;border-radius:9px;min-width:0}
+.management-checks h4,.health-disclosure > summary {padding:12px 14px;background:#f6f7fc;border-radius:9px;font-weight:650}
+.management-health summary {cursor:pointer}
+.health-disclosure > div {padding:12px 14px;overflow:auto}
+.health-check-row {padding:0 14px;border-top:1px solid #e6eaf3}
+.health-check-row > summary {padding:9px 0;font-size:14px}
+.health-check-row > summary > span:first-child {font-weight:650}
+.health-check-level {float:right;padding:1px 8px;border-radius:5px;background:#edf0fa;color:#505e7c}
+.health-check-level.level-warn {background:#fff3dc;color:#75521a}
+.health-check-level.level-bad {background:#ffeded;color:#933c36}
+.health-check-row p {margin:0 0 8px;color:#47546a;overflow-wrap:anywhere}

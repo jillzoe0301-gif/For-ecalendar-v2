@@ -7280,8 +7280,11 @@ function renderApp() {
   const isMobileViewport = !forceDesktopView && window.matchMedia('(max-width: 768px)').matches
   if (!visiblePages.some(page => page.key === currentPage)) currentPage = 'personalSchedule'
   if (isMobileViewport && visiblePages.some(page => page.key === currentPage && page.mobile === false)) currentPage = 'personalSchedule'
-  const combinedSettings = !isMobileCalendarLayout() && visiblePages.some(page => page.key === 'options')
-  const desktopPages = visiblePages.filter(page => page.key !== 'health' || !combinedSettings)
+  const managementKeys = ['options', 'health', 'audit']
+  const managementPages = isMobileCalendarLayout() ? [] : visiblePages.filter(page => managementKeys.includes(page.key))
+  const managementHome = managementPages.find(page => page.key === 'options') || managementPages[0]
+  const inManagement = managementPages.some(page => page.key === currentPage)
+  const desktopPages = visiblePages.filter(page => !managementPages.includes(page) || page === managementHome)
   const mobilePages = visiblePages.filter(page => page.mobile && page.key !== 'users')
   const isCalendarPage = ['scheduleOverview', 'fieldSchedule', 'meetingRoom', 'assignedTracking', 'search', 'recordSubmit'].includes(currentPage)
   const mobileListPageClass = currentPage === 'assignedTracking' ? 'mobile-assigned-page' : currentPage === 'search' ? 'mobile-search-page' : currentPage === 'recordSubmit' ? 'mobile-record-page' : ''
@@ -7296,15 +7299,15 @@ function renderApp() {
 
         <nav class="desktop-menu">
           ${desktopPages.map(page => `
-            <button class="menu-btn ${page.key === currentPage ? 'active' : ''}" data-page="${page.key}">
+            <button class="menu-btn ${page.key === currentPage || (page === managementHome && inManagement) ? 'active' : ''}" data-page="${page.key}">
               <span class="menu-icon" aria-hidden="true">${renderPageIcon(page.key)}</span>
-              <span class="menu-label">${getPageDisplayLabel(page, currentProfile.role)}</span>
+              <span class="menu-label">${page === managementHome ? '管理中心' : getPageDisplayLabel(page, currentProfile.role)}</span>
             </button>
           `).join('')}
         </nav>
       </aside>
 
-      <main class="main">
+      <main class="main ${inManagement ? 'management-main' : ''}">
         <header class="mobile-header">
           ${renderBrandLogo('horizontal')}
           ${isCalendarPage ? `
@@ -7326,7 +7329,7 @@ function renderApp() {
 
         <header class="topbar">
           <div>
-            <h2 class="topbar-title">${renderTopbarTitleIcon()}<span>${getPageTitle()}</span></h2>
+            <h2 class="topbar-title">${renderTopbarTitleIcon()}<span>${inManagement ? '管理中心' : getPageTitle()}</span></h2>
             <p>
               ${currentProfile.name || currentProfile.email}
               ｜${currentProfile.role}
@@ -7344,6 +7347,12 @@ function renderApp() {
         ${currentPage === 'personalSchedule' ? renderVersionAnnouncementBanner() : ''}
 
         <section class="content-card">
+          ${inManagement ? `<nav class="management-tabs" aria-label="管理中心分頁">
+            ${managementPages.filter(page => page.key !== 'health' || page === managementHome).map(page => {
+              const active = currentPage === page.key || (currentPage === 'health' && page === managementHome)
+              return `<button type="button" data-page="${page.key}" ${active ? 'aria-current="page"' : ''}>${page.key === 'options' ? '選項與系統' : page.label}</button>`
+            }).join('')}
+          </nav>` : ''}
           ${renderPageContent()}
         </section>
       </main>
@@ -8336,7 +8345,8 @@ function renderApp() {
 
   document.querySelectorAll('[data-backup-export]').forEach(btn => {
     btn.addEventListener('click', () => {
-      exportLaunchBackup(btn.dataset.backupExport)
+      const type = btn.dataset.backupExport === 'selected' ? btn.closest('details').querySelector('[data-backup-item]').value : btn.dataset.backupExport
+      exportLaunchBackup(type)
       if (!isMobileCalendarLayout()) {
         const stamp = formatDateTime(new Date().toISOString()) + ' 已發起下載'
         try { localStorage.setItem(localBackupKey(), stamp) } catch { /* Storage may be unavailable. */ }
@@ -14494,12 +14504,14 @@ function renderOptionsSystemPanel() {
       <div><dt>共用設定</dt><dd>${appSettingsError ? '使用本機暫存' : '已連線'}</dd></div>
       <div><dt>本機最近匯出</dt><dd data-last-backup aria-live="polite">${escapeHtml(lastExport || '尚無匯出紀錄')}</dd></div>
     </dl>
-    <details><summary>檢查明細</summary>
-      ${issues.map(row => `<p><strong>${escapeHtml(row.title)}</strong><br>${escapeHtml(row.detail)}</p>`).join('')}
-      <button type="button" class="secondary-btn" data-page="health">開啟完整系統檢查</button>
-    </details>
-    <details><summary>備份資料</summary><p>下載目前已載入的資料為 CSV。請至瀏覽器的下載紀錄確認檔案。</p>
-      <div class="option-exports">${getLaunchBackupItems().map(item => `<button type="button" class="secondary-btn" data-backup-export="${escapeHtml(item.key)}">${escapeHtml(item.title)}</button>`).join('')}</div>
+    <div class="management-health-actions">
+      <button type="button" class="secondary-btn" data-page="health">查看系統檢查</button>
+      <button type="button" class="secondary-btn" data-backup-export="all">匯出全部備份</button>
+    </div>
+    <details><summary>匯出單項資料</summary>
+      <div class="backup-item-picker"><label>資料項目<select data-backup-item>${getLaunchBackupItems().filter(item => item.key !== 'all').map(item => `<option value="${escapeHtml(item.key)}">${escapeHtml(item.title)}</option>`).join('')}</select></label>
+      <button type="button" class="secondary-btn" data-backup-export="selected">匯出 CSV</button></div>
+      <small>匯出範圍為目前已載入的資料。</small>
     </details>
   </aside>`
 }
@@ -18518,8 +18530,42 @@ function renderFinalAcceptancePanel() {
 }
 
 
+function renderDesktopHealthPage(rows) {
+  const labels = { '共用設定 app_settings': '共用設定', '人員資料 staff': '人員資料', '行程資料 schedules': '行程資料' }
+  const statusOrder = { bad: 0, warn: 1, ok: 2 }
+  const ordered = [...rows].sort((a, b) => statusOrder[a.status] - statusOrder[b.status])
+  const openSections = new Set(Array.from(document.querySelectorAll('[data-health-section][open]'), item => item.dataset.healthSection))
+  function section(title, body) {
+    return `<details class="health-disclosure" data-health-section="${escapeHtml(title)}" ${openSections.has(title) ? 'open' : ''}><summary>${escapeHtml(title)}</summary><div>${body}</div></details>`
+  }
+  function checks(items) {
+    return items.map(row => {
+      const title = labels[row.title] || row.title
+      const detail = row.title === '共用設定 app_settings' && row.status !== 'ok' ? '共用設定尚未同步，目前使用本機暫存。' : row.note
+      return `<details class="health-check-row" data-health-section="${escapeHtml(row.title)}" ${openSections.has(row.title) ? 'open' : ''}><summary><span>${escapeHtml(title)}</span>
+        <span class="health-check-level level-${row.status}">${getHealthStatusMeta(row.status).label}</span></summary>
+        <div>${detail ? `<p>${escapeHtml(detail)}</p>` : ''}<p>${escapeHtml(row.detail)}</p></div></details>`
+    }).join('')
+  }
+  const issues = ordered.filter(row => row.status !== 'ok')
+  const normal = ordered.filter(row => row.status === 'ok')
+  return `<section class="management-health">
+    <div class="page-toolbar"><h3>系統檢查</h3><div class="toolbar-actions">
+      <button class="secondary-btn" id="copyHealthReportBtn">複製檢查報告</button><button class="secondary-btn" id="refreshBtn">重新整理</button>
+    </div></div>
+    <div class="management-checks"><h4>待確認項目（${issues.length}）</h4>
+      ${issues.length ? checks(issues) : '<p>目前無待確認項目。</p>'}</div>
+    ${section(`正常項目（${normal.length}）`, checks(normal))}
+    ${section('帳號與權限', `<button class="secondary-btn" id="runHealthDryRunBtn">檢查帳號 Edge Function</button>${renderAccountBindingAuditPanel()}${renderCurrentRolePermissionSummary()}${renderRolePermissionMatrix()}${renderPageAccessMatrix()}${renderRoleTestPanel()}`)}
+    ${section('資料完整性明細', renderDataIntegrityAuditPanel())}
+    ${section('上線與驗收', renderLaunchReadinessSummary() + renderLaunchTestChecklist() + renderFinalAcceptancePanel())}
+    ${section('維護工具', '<button class="secondary-btn" id="clearUiMemoryBtn">清除我的畫面記憶</button>')}
+  </section>`
+}
+
 function renderSystemHealthPage() {
   const rows = getHealthRows()
+  if (!isMobileCalendarLayout()) return renderDesktopHealthPage(rows)
 
   return `
     <div class="page-toolbar">
