@@ -9804,16 +9804,13 @@ function getFieldSchedulesForStaffDate(staffId, dateKey) {
 
 function renderFieldScheduleCard(row) {
   if (typeof isFieldDayReminderSchedule === 'function' && isFieldDayReminderSchedule(row)) return ''
-  // 1-3en：外務人員的公出只借用外務行程表顯示資格，卡片維持一般公出樣式。
-  if (typeof isFieldPublicDutySchedule === 'function' && isFieldPublicDutySchedule(row)) {
-    return renderWeekScheduleCard(row, row.__occurrence_date || row.__render_date || row.start_date || '')
-  }
-  const displayConfig = getScheduleCardDisplayConfig(row, 'field-calendar')
+  const publicDuty = isFieldPublicDutySchedule(row)
+  const config = getScheduleCardDisplayConfig(row, 'field-calendar')
+  const done = ['已完成', '已結案'].includes(getScheduleStatusLabel(row)) || (publicDuty && shouldGrayScheduleOnDate(row, config.occurrenceDate))
   return `
-    <button type="button" class="field-week-schedule-card simple-field-schedule-card ${['已完成', '已結案'].includes(getScheduleStatusLabel(row)) ? 'is-completed' : ''} ${getAlertItemClass(row)}" style="${getScheduleColorInlineStyle(row)}" data-view-schedule="${row.schedule_id}">
-      ${renderSimpleFieldScheduleHead(row, 'field-week-card-time')}
-      <strong class="for-e-card-title simple-field-schedule-title">${escapeHtml(displayConfig.titleText || '-')}</strong>
-      ${displayConfig.specialBadges}
+    <button type="button" class="${publicDuty ? 'week-schedule-card' : 'field-week-schedule-card'} field-entry-card ${done ? 'is-completed' : ''} ${getAlertItemClass(row)}" style="${getScheduleColorInlineStyle(row)}" data-view-schedule="${escapeHtml(row.schedule_id)}"${getScheduleOccurrenceDateAttr(row)}>
+      ${renderCalendarFieldLines(publicDuty ? '公出' : '外務', config.titleText, config.timeText)}
+      ${config.specialBadges}
     </button>
   `
 }
@@ -10358,14 +10355,10 @@ function getSimpleFieldScheduleCardSummary(row = {}) {
   return parts.join(' / ') || '-'
 }
 
-function renderSimpleFieldScheduleHead(row = {}, timeClassName = 'week-card-time') {
-  const timeHtml = renderCardTime(row, timeClassName)
-  return `
-    <div class="for-e-card-head-row simple-field-schedule-head">
-      <span class="field-worker-badge simple-field-schedule-icon" aria-label="外務行程" title="外務">外</span>
-      ${timeHtml}
-    </div>
-  `
+function renderCalendarFieldLines(label, title, time = '') {
+  const text = escapeHtml(title || '-')
+  return `${time ? `<span class="for-e-card-time week-card-time field-entry-time">${escapeHtml(time)}</span>` : ''}
+    <span class="field-entry-line" title="${text}"><b class="field-entry-kind">${escapeHtml(label)}</b><span class="field-entry-title">${text}</span></span>`
 }
 
 function renderSimpleFieldScheduleTitle(row = {}, className = 'for-e-card-title', tagName = 'strong') {
@@ -20465,8 +20458,14 @@ function renderLeaveReturnDayMark(rows = [], dateKey = '', variant = 'overview')
   const label = isReturnHomeSchedule(row) ? '返' : '休'
   const occurrenceAttr = dateKey ? ` data-occurrence-date="${escapeHtml(dateKey)}"` : ''
 
+  if (variant === 'field') {
+    return `<button type="button" class="leave-return-day-mark field-leave-return-prompt field-entry-card" style="--day-accent:${getScheduleColor(row)}" data-view-schedule="${escapeHtml(row.schedule_id)}"${occurrenceAttr}>
+      ${renderCalendarFieldLines(isReturnHomeSchedule(row) ? '返鄉' : '請假', title, isFirstDay ? getCardTimeText(row) : '')}
+    </button>`
+  }
+
   return `
-    <button type="button" class="leave-return-day-mark ${variant === 'field' ? 'field-leave-return-prompt' : ''}" style="--day-accent:${getScheduleColor(row)}" data-view-schedule="${row.schedule_id}"${occurrenceAttr}>
+    <button type="button" class="leave-return-day-mark" style="--day-accent:${getScheduleColor(row)}" data-view-schedule="${row.schedule_id}"${occurrenceAttr}>
       <span>${label}</span>
       <strong>${escapeHtml(title)}</strong>
     </button>
@@ -20506,7 +20505,7 @@ function renderContinuationDayMarks(rows = [], dateKey = '', variant = 'overview
         __occurrenceDate: dateKey
       }
 
-      if (variant === 'field' && typeof isFieldScheduleRow === 'function' && isFieldScheduleRow(rowForOccurrence) && typeof renderFieldScheduleCard === 'function') {
+      if (variant === 'field' && isFieldCalendarVisibleSchedule(rowForOccurrence)) {
         return renderFieldScheduleCard(rowForOccurrence)
       }
 
@@ -20823,7 +20822,6 @@ function renderFieldSingleMonthCalendar(staff, monthDates = [], todayKey = today
           const dayRows = filterDailyCardsForDate(rawRows, key)
           const continuationRows = getContinuationRowsForDate(continuousRows, key)
           const dayMark = getDayMarkInfo(staff.staff_id, key, continuationRows)
-          const birthdayCard = renderStaffBirthdayCard(staff, key, 'field')
           const trainingPrompt = renderFieldTrainingCalendarPrompt(staff.staff_id, key)
           const autoFieldDayPrompt = !(dayMark.fieldDayRows || []).length && shouldRenderAutoFieldDayPrompt(dayRows, Boolean(trainingPrompt))
 
@@ -20839,10 +20837,9 @@ function renderFieldSingleMonthCalendar(staff, monthDates = [], todayKey = today
 
               ${trainingPrompt}
 
-              ${birthdayCard}
 
               ${renderLeaveReturnDayMark(dayMark.leaveRows, key, 'field')}
-              ${dayRows.length ? dayRows.map(renderFieldScheduleCard).join('') : (birthdayCard || dayMark.className ? '' : '<span class="field-week-empty">—</span>')}
+              ${dayRows.length ? dayRows.map(renderFieldScheduleCard).join('') : (trainingPrompt || dayMark.className ? '' : '<span class="field-week-empty">—</span>')}
             </div>
           `
         }).join('')}
@@ -20886,7 +20883,6 @@ function renderFieldMonthSlidingTable(staffRows = [], monthDates = [], todayKey 
                   const dayRows = filterDailyCardsForDate(rawRows, key)
                   const continuationRows = getContinuationRowsForDate(continuousRows, key)
                   const dayMark = getDayMarkInfo(staff.staff_id, key, continuationRows)
-                  const birthdayCard = renderStaffBirthdayCard(staff, key, 'field')
                   const trainingPrompt = renderFieldTrainingCalendarPrompt(staff.staff_id, key)
                   const autoFieldDayPrompt = !(dayMark.fieldDayRows || []).length && shouldRenderAutoFieldDayPrompt(dayRows, Boolean(trainingPrompt))
                   return `<td class="field-week-day-cell ${key === todayKey ? 'is-today' : ''} ${isTaiwanHoliday(date) ? 'is-holiday' : ''} ${dayMark.className}" data-field-date="${key}" data-staff-id="${staff.staff_id}" ${dayMark.attrs}>
@@ -20896,10 +20892,9 @@ function renderFieldMonthSlidingTable(staffRows = [], monthDates = [], todayKey 
 
                     ${trainingPrompt}
 
-                    ${birthdayCard}
 
                     ${renderLeaveReturnDayMark(dayMark.leaveRows, key, 'field')}
-                    ${dayRows.length ? dayRows.map(renderFieldScheduleCard).join('') : (birthdayCard || dayMark.className ? '' : '<span class="field-week-empty">—</span>')}
+                    ${dayRows.length ? dayRows.map(renderFieldScheduleCard).join('') : (trainingPrompt || dayMark.className ? '' : '<span class="field-week-empty">—</span>')}
                   </td>`
                 }).join('')}
               </tr>
@@ -20958,7 +20953,6 @@ function renderFieldCalendarBody(staffRows = [], dates = [], todayKey = todayStr
                       const dayRows = filterDailyCardsForDate(rawRows, key)
                       const continuationRows = getContinuationRowsForDate(continuousRows, key)
                       const dayMark = getDayMarkInfo(staff.staff_id, key, continuationRows)
-                      const birthdayCard = renderStaffBirthdayCard(staff, key, 'field')
                       const trainingPrompt = renderFieldTrainingCalendarPrompt(staff.staff_id, key)
                       const autoFieldDayPrompt = !(dayMark.fieldDayRows || []).length && shouldRenderAutoFieldDayPrompt(dayRows, Boolean(trainingPrompt))
                       return `<td class="field-week-day-cell ${key === todayKey ? 'is-today' : ''} ${isTaiwanHoliday(date) ? 'is-holiday' : ''} ${dayMark.className}" data-field-date="${key}" data-staff-id="${staff.staff_id}" ${dayMark.attrs}>
@@ -20968,10 +20962,9 @@ function renderFieldCalendarBody(staffRows = [], dates = [], todayKey = todayStr
 
                         ${trainingPrompt}
 
-                        ${birthdayCard}
 
                         ${renderLeaveReturnDayMark(dayMark.leaveRows, key, 'field')}
-                        ${dayRows.length ? dayRows.map(renderFieldScheduleCard).join('') : (birthdayCard || dayMark.className ? '' : '<span class="field-week-empty">—</span>')}
+                        ${dayRows.length ? dayRows.map(renderFieldScheduleCard).join('') : (trainingPrompt || dayMark.className ? '' : '<span class="field-week-empty">—</span>')}
                       </td>`
                     }).join('')}
                   </tr>
@@ -23965,9 +23958,8 @@ function renderWeekScheduleCard(row, occurrenceDate = '') {
     const fieldStaticCompletedClass = ['已完成', '已結案'].includes(String(rowForOccurrence.status || '').trim()) ? 'is-completed' : ''
     const fieldOccurrenceAttr = weekOccurrenceDate ? ` data-occurrence-date="${escapeHtml(weekOccurrenceDate)}"` : ''
     return `
-      <button type="button" class="week-schedule-card simple-field-schedule-card card-display-field ${fieldCompletedClass} ${fieldStaticCompletedClass} ${getAlertItemClass(rowForOccurrence)}" style="${getScheduleColorInlineStyle(rowForOccurrence)}" data-view-schedule="${rowForOccurrence.schedule_id}"${fieldOccurrenceAttr}>
-        ${renderSimpleFieldScheduleHead(rowForOccurrence, 'week-card-time')}
-        <strong class="for-e-card-title simple-field-schedule-title">${escapeHtml(displayConfig.titleText || '-')}</strong>
+      <button type="button" class="week-schedule-card field-entry-card card-display-field ${fieldCompletedClass} ${fieldStaticCompletedClass} ${getAlertItemClass(rowForOccurrence)}" style="${getScheduleColorInlineStyle(rowForOccurrence)}" data-view-schedule="${rowForOccurrence.schedule_id}"${fieldOccurrenceAttr}>
+        ${renderCalendarFieldLines('外務', displayConfig.titleText, displayConfig.timeText)}
         ${displayConfig.specialBadges}
       </button>
     `
@@ -29965,16 +29957,14 @@ function renderFieldTrainingCalendarPrompt(staffId = '', dateKey = '') {
     <div class="field-training-calendar-prompt-list" aria-label="外訓 / 活動提醒">
       ${visible.map(item => {
         const isActivity = isCompanyDepartmentActivityScheduleForFieldFormHint(item.row)
-        const label = isActivity ? '活' : '訓'
-        const title = getScheduleCardTitleText(item.row) || item.row?.title || (isActivity ? '活動' : '外訓')
-        const time = formatTime(item.row) || '不指定時間'
+        const label = isActivity ? '活動' : '外訓'
+        const title = item.row.title || getScheduleCardTitleText(item.row) || label
         const fallbackColor = isActivity ? getNamedColorSetting('活動', '#F3C969') : getNamedColorSetting('外訓', '#87B6BC')
         const accent = getScheduleColor(item.row) || fallbackColor
         const softBg = mixHexWithWhite(accent, 0.88)
-        return `<div class="field-training-calendar-prompt ${isActivity ? 'is-activity' : 'is-training'}" style="--field-training-accent:${accent};--field-training-soft-bg:${softBg};" title="${isActivity ? '活動' : '外訓'}提醒：${escapeHtml(title)} ${escapeHtml(time)}">
-          <span class="field-training-calendar-badge">${label}</span>
-          <span class="field-training-calendar-text">${escapeHtml(title)}｜${escapeHtml(time)}</span>
-        </div>`
+        return `<button type="button" class="field-training-calendar-prompt field-entry-card ${isActivity ? 'is-activity' : 'is-training'}" style="--field-training-accent:${accent};--field-training-soft-bg:${softBg};" data-view-schedule="${escapeHtml(item.row.schedule_id)}" data-occurrence-date="${escapeHtml(dateKey)}">
+          ${renderCalendarFieldLines(label, title, getCardTimeText(item.row))}
+        </button>`
       }).join('')}
       ${moreCount > 0 ? `<div class="field-training-calendar-prompt is-more">提｜另有 ${moreCount} 筆提醒</div>` : ''}
     </div>
