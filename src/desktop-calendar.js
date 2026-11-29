@@ -75,6 +75,16 @@ export function enhanceDesktopCreate(modal, staffDepartment=()=> ''){
   form.dataset.dcReady='1';form.classList.add('dc-choices')
   const create=form.id==='scheduleForm';if(create)form.classList.add('dc-layout-a')
   const syncs=[]
+  // Only new desktop document deliveries are single-day; keep existing edit/mobile rules.
+  if(create){
+    const repeat=form.querySelector('#repeatModeSelect')
+    const enforceDeliveryDay=()=>{
+      if(!desktop()||form.dataset.currentCategory!=='證件交付'||!repeat)return
+      if(repeat.value!=='單日'){repeat.value='單日';change(repeat)}
+    }
+    form.addEventListener('change',e=>{if(e.target===form.querySelector('#categorySelect'))enforceDeliveryDay()})
+    enforceDeliveryDay()
+  }
   const status=el('span','dc-status-badge','未完成')
   status.setAttribute('aria-label','執行狀態：未完成')
   if(create)modal.querySelector('.modal-header h3')?.append(status)
