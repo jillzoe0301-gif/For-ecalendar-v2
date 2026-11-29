@@ -2388,8 +2388,9 @@ let birthdayWishesError = ''
 let userProfilesError = ''
 let loadingSchedules = false
 let schedulesError = ''
-let schedulesLoadState = { mode: 'full', dateStart: '', dateEnd: '' }
+let schedulesLoadState = { mode: 'empty', dateStart: '', dateEnd: '' }
 let scheduleLoadRequestSeq = 0
+let activeScheduleRead = null
 let pageDataLoadingKey = ''
 let pageDataLoadingMessage = ''
 let pageDataLoadingToken = 0
@@ -5845,9 +5846,8 @@ function setPageDataLoading(pageKey = currentPage, message = '') {
   pageDataLoadingMessage = message || getPageDataLoadingMessage(pageKey)
 }
 
-function clearPageDataLoading(pageKey = currentPage, token = pageDataLoadingToken) {
+function clearPageDataLoading(token) {
   if (token !== pageDataLoadingToken) return
-  if (pageDataLoadingKey && pageDataLoadingKey !== pageKey) return
   pageDataLoadingKey = ''
   pageDataLoadingMessage = ''
 }
@@ -5887,57 +5887,47 @@ async function loadCoreSharedData(options = {}) {
   return coreSharedDataLoadingPromise
 }
 
-async function ensurePageDataLoaded(pageKey = currentPage, token = pageDataLoadingToken) {
-  const scheduleOptions = getScheduleLoadOptionsForPage(pageKey)
+async function ensurePageDataLoaded(pageKey, token, scheduleRead) {
   try {
     const tasks = []
-    if (shouldLoadSchedulesForOptions(scheduleOptions)) tasks.push(loadSchedules(scheduleOptions))
+    if (scheduleRead) tasks.push(scheduleRead)
     if (pageKey === 'serviceRecord' || pageKey === 'recordSubmit') tasks.push(loadServiceRecords())
     if (shouldRenderAfterBackgroundDataLoadForPage(pageKey) && !backgroundDataLoaded) tasks.push(ensureBackgroundDataLoaded())
     if (tasks.length) await Promise.allSettled(tasks)
   } finally {
     if (token === pageDataLoadingToken && currentPage === pageKey) {
-      clearPageDataLoading(pageKey, token)
+      clearPageDataLoading(token)
       renderApp()
     }
   }
 }
 
-function canRenderPageWhileScheduleRangeExpands(pageKey = currentPage) {
-  if (!schedules.length) return false
-  return [
-    'personalSchedule',
-    'assignedTracking',
-    'scheduleOverview',
-    'fieldSchedule',
-    'fieldDetail',
-    'meetingRoom',
-    'search',
-    'stats'
-  ].includes(pageKey)
-}
-
 function renderAppAndEnsurePageData(pageKey = currentPage) {
   const token = ++pageDataLoadingToken
-  const scheduleOptions = getScheduleLoadOptionsForPage(pageKey)
-  const needsSchedules = shouldLoadSchedulesForOptions(scheduleOptions)
+  const options = getScheduleLoadOptionsForPage(pageKey)
+  let needsSchedules = shouldLoadSchedulesForOptions(options)
+  let scheduleRead = null
+  if (activeScheduleRead) {
+    const sameRange = options && activeScheduleRead.start === options.dateStart && activeScheduleRead.end === options.dateEnd
+    if (sameRange && !activeScheduleRead.silent) {
+      scheduleRead = activeScheduleRead.promise
+    } else if (options || activeScheduleRead.navigation) {
+      // A forced refresh may follow a save. Refresh the new range too, even if it was cached.
+      if (options && !activeScheduleRead.navigation) needsSchedules = true
+      cancelScheduleRead()
+    }
+  }
+  if (needsSchedules && !scheduleRead) scheduleRead = loadSchedules(options, true)
   const needsBackground = shouldRenderAfterBackgroundDataLoadForPage(pageKey) && !backgroundDataLoaded
-  const softScheduleRefresh = needsSchedules && canRenderPageWhileScheduleRangeExpands(pageKey) && !needsBackground
-
-  // 1-3ee：已有部分行程資料時先切換頁面並顯示現有內容，再背景補齊目標日期範圍；避免點頁面只看到整頁 loading。
-  if (softScheduleRefresh) {
-    clearPageDataLoading(pageKey, token)
-    loadingSchedules = true
-  } else if (needsSchedules || needsBackground) {
+  // Calendar grids filter by the visible dates. Keep their week/month controls usable while loading.
+  const calendar = ['scheduleOverview', 'fieldSchedule', 'meetingRoom'].includes(pageKey)
+  if (needsBackground || (needsSchedules && !calendar)) {
     setPageDataLoading(pageKey)
   } else {
-    clearPageDataLoading(pageKey, token)
+    clearPageDataLoading(token)
   }
-
   renderApp()
-
-  if (needsSchedules || needsBackground) ensurePageDataLoaded(pageKey, token)
-  else if (shouldRenderAfterBackgroundDataLoadForPage(pageKey) && !backgroundDataLoaded) startBackgroundDataLoad()
+  if (scheduleRead || needsBackground) return ensurePageDataLoaded(pageKey, token, scheduleRead)
 }
 
 async function refreshData(options = {}) {
@@ -7104,8 +7094,28 @@ async function fetchScheduleRowsPaged(buildQuery, requestSeq) {
   return rows
 }
 
-async function loadSchedules(options = {}) {
+function cancelScheduleRead() {
+  if (!activeScheduleRead) return
+  scheduleLoadRequestSeq++
+  activeScheduleRead.controller.abort()
+  activeScheduleRead = null
+  loadingSchedules = false
+}
+
+function loadSchedules(options = {}, navigation = false) {
+  options = options || {}
+  if (options.silent && activeScheduleRead) return activeScheduleRead.promise
+  cancelScheduleRead()
+  const controller = new AbortController()
   const requestSeq = ++scheduleLoadRequestSeq
+  const promise = readSchedules(options, requestSeq, controller.signal).finally(() => {
+    if (requestSeq === scheduleLoadRequestSeq) activeScheduleRead = null
+  })
+  activeScheduleRead = { start: options.dateStart, end: options.dateEnd, controller, promise, navigation: navigation || options.silent === true, silent: options.silent === true }
+  return promise
+}
+
+async function readSchedules(options, requestSeq, signal) {
   const silent = options.silent === true
   if (!silent) loadingSchedules = true
   schedulesError = ''
@@ -7136,6 +7146,7 @@ async function loadSchedules(options = {}) {
       .order('start_date', { ascending: true })
       .order('start_time', { ascending: true })
       .range(from, to)
+      .abortSignal(signal)
   }
 
   try {
@@ -7156,6 +7167,7 @@ async function loadSchedules(options = {}) {
     console.error(error)
     if (!silent) {
       schedules = []
+      schedulesLoadState = { mode: 'empty', dateStart: '', dateEnd: '' }
       schedulesDataRevision += 1
       schedulesError = error.message
     }
@@ -9879,7 +9891,7 @@ function renderFieldScheduleCalendar() {
       </div>
     </form>
 
-    ${renderFieldCalendarBody(staffRows, weekDates, todayKey)}
+    ${waitingForCalendarRange() ? '' : renderFieldCalendarBody(staffRows, weekDates, todayKey)}
 
     ${!staffRows.length ? '<div class="empty-state">目前沒有可顯示的外務人員。</div>' : ''}
   `
@@ -10802,7 +10814,7 @@ function renderMeetingRoomCalendar() {
         </details>
       </div>
     </form>
-    ${renderMeetingCalendarBody(roomRows, weekDates, todayKey)}
+    ${waitingForCalendarRange() ? '' : renderMeetingCalendarBody(roomRows, weekDates, todayKey)}
   `
 }
 
@@ -24095,12 +24107,16 @@ function renderScheduleOverview() {
 
     ${renderOverviewQuickGroupBar(viewMode)}
 
-    ${renderOverviewCalendarBody(viewMode, staffRows, weekDates, todayKey, tableClass)}
+    ${waitingForCalendarRange() ? '' : renderOverviewCalendarBody(viewMode, staffRows, weekDates, todayKey, tableClass)}
 
     ${!staffRows.length ? '<div class="empty-state">目前沒有可顯示的人員。</div>' : ''}
   `
 }
 
+
+function waitingForCalendarRange() {
+  return loadingSchedules && shouldLoadSchedulesForOptions(getScheduleLoadOptionsForCurrentPage())
+}
 
 function renderReadStatus() {
   if (loadingSchedules) return `<div class="notice">正在讀取行程資料...</div>`
@@ -26338,7 +26354,7 @@ function renderScheduleMobileDetail(row, values) {
     add('外務目的', getFieldPurposeValuesFromRow(row).join('、'))
     add('特殊提醒', getFieldSpecialRemindersFromRow(row).map(getFieldSpecialReminderDisplay).join('、'))
     addSection('外務資訊', info.join(''))
-    addSection('內容', paragraph(content))
+    addSection('內容', paragraph(String(content || '').split(/\r?\n/).map(line => line.trimStart()).join('\n')))
     const items = ['現金','印章','證件'].map(key => {
       const value = note(key)
       return value === '無' ? '' : line(key, value)

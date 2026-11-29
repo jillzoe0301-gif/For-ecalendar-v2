@@ -13,12 +13,12 @@
 .sd-head-meta {padding:4px 10px; background:#f1f2ff; border:1px solid #dfe3ff; border-radius:9px}
 .sd-section h4 {margin:0!important; padding:9px 12px!important; font-weight:750!important; font-size:15px!important; line-height:1.4!important; background:#e9eaff; color:#333a81}
 .sd-section-body {padding:2px 12px 5px}
-.sd-info-line {display:grid; grid-template-columns:minmax(75px,30%) minmax(0,1fr); align-items:start; gap:8px; padding:8px 0; border-bottom:1px solid #eef0f5; line-height:1.5; font-size:15px}
+.sd-info-line {--sd-label-width:minmax(75px,30%); display:grid; text-align:left; grid-template-columns:var(--sd-label-width) minmax(0,1fr); align-items:start; gap:8px; padding:8px 0; border-bottom:1px solid #eef0f5; line-height:1.5; font-size:15px}
 .sd-info-line:last-child {border-bottom:0}
 .sd-info-line>span {color:#616c83; font-size:13px; font-weight:650; overflow-wrap:anywhere}
 .sd-info-line>strong,.sd-text {font-size:15px!important; font-weight:550!important; color:#26324b; white-space:pre-wrap!important; overflow-wrap:anywhere!important; word-break:normal!important; line-height:1.55!important; max-width:100%}
 .sd-text {padding:9px 0}
-.sd-address {grid-template-columns:minmax(65px,25%) minmax(0,1fr) auto; align-items:center}
+.sd-address {grid-template-columns:var(--sd-label-width) minmax(0,1fr) auto; align-items:center}
 .sd-address .copy-address-btn {width:auto!important; min-width:44px!important; min-height:44px!important; margin:0!important; padding:5px 7px!important; font-size:13px!important; white-space:nowrap!important}
 .sd-chips {display:flex; flex-wrap:wrap; gap:6px; padding:9px 0}
 .sd-chips>span {background:#eceeff; color:#4145b0; padding:5px 10px; border-radius:8px; font-weight:650; overflow-wrap:anywhere}
