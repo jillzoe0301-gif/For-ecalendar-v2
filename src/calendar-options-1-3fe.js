@@ -451,10 +451,69 @@ function updateSingleMonthZoom(){
  }else if(sheet)updateCalendarZoom(sheet,month);
 }
 
+let desktopOptionKey = 'userManageDepartments';
+
+function updateDesktopOptions(form, desktop) {
+ const card = form.closest('.content-card');
+ const toolbar = card.querySelector('.options-toolbar');
+ card.classList.toggle('options-desktop', desktop);
+ let menu = toolbar.querySelector('details');
+ if (!desktop) {
+  if (menu) menu.replaceWith(...menu.querySelectorAll('button'));
+  form.querySelector('.option-picker')?.remove();
+  form.querySelector('.reminder-setting-card')?.classList.remove('for-e-option-hidden');
+  return;
+ }
+ if (!menu) {
+  menu = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = '更多操作';
+  const buttons = toolbar.querySelector('.toolbar-actions');
+  const commands = document.createElement('div');
+  commands.append(buttons.querySelector('#resetOptionManagementBtn'), buttons.querySelector('#refreshBtn'));
+  menu.append(summary, commands);
+  buttons.append(menu);
+ }
+ if (form.querySelector('.option-picker')) return;
+ const label = document.createElement('label');
+ label.className = 'option-picker';
+ label.textContent = '要管理哪一種選項？';
+ const picker = document.createElement('select');
+ const panes = new Map();
+ for (const section of form.querySelectorAll('.option-group-card')) {
+  const title = section.querySelector('h4').textContent;
+  const group = document.createElement('optgroup');
+  group.label = title;
+  const boxes = section.matches('.reminder-setting-card') ? [section] : section.querySelectorAll('.option-edit-box');
+  for (const box of boxes) {
+   const key = box.dataset.optionEditor || (box.hasAttribute('data-template-editor') ? 'scheduleContentTemplates' : 'reminderDaySettings');
+   panes.set(key, box);
+   group.append(new Option(box.querySelector('h4').textContent, key));
+  }
+  picker.append(group);
+ }
+ function selectPane() {
+  desktopOptionKey = picker.value;
+  const active = panes.get(desktopOptionKey);
+  for (const box of panes.values()) box.classList.toggle('for-e-option-hidden', box !== active);
+  for (const section of form.querySelectorAll('.option-group-card')) {
+   section.classList.toggle('for-e-option-hidden', !section.contains(active));
+  }
+ }
+ label.append(picker);
+ form.prepend(label);
+ picker.value = panes.has(desktopOptionKey) ? desktopOptionKey : picker.options[0].value;
+ picker.addEventListener('change', selectPane);
+ selectPane();
+}
+
 let selected='';
 function updateOptions(){
  const form=document.querySelector('.option-management-form');
  if(!form)return;
+ const desktop = !mobile.matches || document.body.classList.contains('force-desktop-mode');
+ updateDesktopOptions(form, desktop);
+ if(desktop)return;
  const boxes=[...form.querySelectorAll('.option-edit-box')].filter(b=>!b.parentElement.closest('.option-edit-box'));
  if(!boxes.length)return;
  let tabs=form.querySelector(':scope > .for-e-option-tabs');

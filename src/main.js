@@ -2854,12 +2854,12 @@ function hasSharedSetting(key) {
   return Boolean(appSettings && Object.prototype.hasOwnProperty.call(appSettings, key))
 }
 
-function renderAppSettingSyncNotice() {
+function renderAppSettingSyncNotice(extraClass = '') {
   if (!appSettingsError) {
-    return `<div class="notice">系統設定已支援共用；若有調整，其他人重新整理後會同步看到。</div>`
+    return `<div class="notice ${extraClass}">系統設定已支援共用；若有調整，其他人重新整理後會同步看到。</div>`
   }
 
-  return `<div class="notice">目前尚未啟用共用設定資料表，系統會先使用本機暫存。要讓全公司同步，請先執行 V002-1P-14 的 Supabase SQL。</div>`
+  return `<div class="notice ${extraClass}">目前尚未啟用共用設定資料表，系統會先使用本機暫存。要讓全公司同步，請先執行 V002-1P-14 的 Supabase SQL。</div>`
 }
 /* FOR-e V002-1P-14 END - shared app settings */
 
@@ -8008,6 +8008,7 @@ function renderApp() {
       event.preventDefault()
       syncOptionLineEditors(event.target)
       syncScheduleTemplateEditors(event.target)
+      if (!canManageOptions()) return
       const form = new FormData(event.target)
       const nextOptions = {
         userManageDepartments: parseOptionLines(form.get('userManageDepartments')),
@@ -14212,6 +14213,8 @@ function applyScheduleTypeTemplateToForm(form, force = false) {
 }
 
 function optionTextarea(label, name, value, hint = '', placeholder = '') {
+  const noun = ({ userManageDepartments: '部門', userManagePositions: '職務' })[name] || '選項'
+
   return `
     <section class="option-edit-box" data-option-editor="${name}">
       <div class="option-edit-head">
@@ -14220,6 +14223,11 @@ function optionTextarea(label, name, value, hint = '', placeholder = '') {
       </div>
       <div class="option-edit-body">
         <textarea class="option-hidden-textarea" name="${name}" data-option-editor-value>${escapeHtml(value)}</textarea>
+        <div class="option-new desktop-option-only">
+          <label>新增${noun}<input data-option-new aria-label="新${noun}名稱" placeholder="${escapeHtml(placeholder || '輸入新選項')}"></label>
+          <button type="button" class="secondary-btn" data-option-insert>新增${noun}</button>
+        </div>
+        <div class="option-list-heading desktop-option-only"><span>${noun}名稱</span><span>調整順序</span><span>移除</span></div>
         <div class="option-line-list" data-option-line-list></div>
         <div class="option-mini-actions">
           <button type="button" class="secondary-btn option-add-line-btn" data-option-add-line>＋ 新增</button>
@@ -14270,9 +14278,9 @@ function createScheduleTemplateRow(item = {}) {
     </label>
 
     <div class="schedule-template-row-actions">
-      <button type="button" class="small-secondary-btn" data-template-move-up title="上移" aria-label="上移">↑</button>
-      <button type="button" class="small-secondary-btn" data-template-move-down title="下移" aria-label="下移">↓</button>
-      <button type="button" class="danger-btn" data-template-remove-row title="刪除" aria-label="刪除">×</button>
+      <button type="button" class="small-secondary-btn" data-template-move-up title="上移" aria-label="上移"><span class="option-original-icon">↑</span><span class="desktop-option-only">上移</span></button>
+      <button type="button" class="small-secondary-btn" data-template-move-down title="下移" aria-label="下移"><span class="option-original-icon">↓</span><span class="desktop-option-only">下移</span></button>
+      <button type="button" class="danger-btn" data-template-remove-row title="刪除" aria-label="刪除"><span class="option-original-icon">×</span><span class="desktop-option-only">刪除</span></button>
     </div>
   `
   return row
@@ -14364,9 +14372,9 @@ function createOptionLineRow(value = '') {
   row.className = 'option-line-row'
   row.innerHTML = `
     <input data-option-line-input value="${escapeHtml(value)}" placeholder="請輸入選項內容">
-    <button type="button" class="small-secondary-btn option-line-move-btn" data-option-move-up title="上移" aria-label="上移">↑</button>
-    <button type="button" class="small-secondary-btn option-line-move-btn" data-option-move-down title="下移" aria-label="下移">↓</button>
-    <button type="button" class="danger-btn option-line-remove-btn" data-option-remove-line title="刪除" aria-label="刪除">×</button>
+    <button type="button" class="small-secondary-btn option-line-move-btn" data-option-move-up title="上移" aria-label="上移"><span class="option-original-icon">↑</span><span class="desktop-option-only">上移</span></button>
+    <button type="button" class="small-secondary-btn option-line-move-btn" data-option-move-down title="下移" aria-label="下移"><span class="option-original-icon">↓</span><span class="desktop-option-only">下移</span></button>
+    <button type="button" class="danger-btn option-line-remove-btn" data-option-remove-line title="刪除" aria-label="刪除"><span class="option-original-icon">×</span><span class="desktop-option-only">刪除</span></button>
   `
   return row
 }
@@ -14397,6 +14405,26 @@ function initOptionLineEditors(root = document) {
     const values = String(textarea.value || '').split('\n').map(item => item.trim()).filter(Boolean)
     const initialRows = values.length ? values : ['']
     initialRows.forEach(value => list.appendChild(createOptionLineRow(value)))
+
+    const draft = editor.querySelector('[data-option-new]')
+    function insertOption() {
+      const value = draft.value.trim()
+      if (value) {
+        const emptyRow = list.children.length === 1 && list.querySelector('[data-option-line-input]')
+        if (emptyRow && !emptyRow.value.trim()) emptyRow.value = value
+        else list.append(createOptionLineRow(value))
+        draft.value = ''
+        syncOptionLineEditor(editor)
+      }
+      draft.focus()
+    }
+    editor.querySelector('[data-option-insert]').addEventListener('click', insertOption)
+    draft.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault()
+        insertOption()
+      }
+    })
 
     addBtn.addEventListener('click', () => {
       const row = createOptionLineRow('')
@@ -14446,7 +14474,7 @@ function renderOptionsPage() {
   const canEdit = canManageOptions()
 
   return `
-    <div class="page-toolbar">
+    <div class="page-toolbar options-toolbar">
       <div>
         <h3>選項管理</h3>
         <p class="muted">每個選項一行，可新增、刪除與調整順序；修改後按「儲存變更」。</p>
@@ -14459,7 +14487,8 @@ function renderOptionsPage() {
     </div>
 
     ${!canEdit ? '<div class="notice">目前只有管理員可以調整選項。</div>' : ''}
-    ${renderAppSettingSyncNotice()}
+    ${renderAppSettingSyncNotice('option-original-notice')}
+    <div class="option-storage desktop-option-only">${appSettingsError ? '目前使用本機暫存，共用設定尚未啟用。' : '目前使用共用設定。'}</div>
     <div class="notice option-page-notice">可直接修改、新增、刪除或調整順序；儲存後會同步到共用設定。</div>
 
     <form id="optionManagementForm" class="option-management-form">
@@ -14524,6 +14553,7 @@ function renderOptionsPage() {
       ${renderReminderDaySettingsEditor(canEdit)}
 
       <div class="option-form-actions">
+        <span class="desktop-option-only">調整完成後，請儲存變更。</span>
         <div class="option-action-tip">修改完直接按「儲存變更」即可生效；歷史資料已使用的選項若需移除，建議改名為「停用-原名稱」。</div>
         <button type="submit" class="primary-btn" ${canEdit ? '' : 'disabled'}>儲存變更</button>
       </div>
