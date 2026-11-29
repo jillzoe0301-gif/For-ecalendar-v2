@@ -1,4 +1,4 @@
-import { enhanceDesktopCreate } from './desktop-calendar.js'
+import { enhanceDesktopCreate, enhanceServiceEditor } from './desktop-calendar.js'
 // Mobile forms: visual controls mirror existing form inputs, preserving submission and listeners.
 const node = (tag, cls, text) => { const el=document.createElement(tag); if(cls)el.className=cls; if(text!==undefined)el.textContent=text; return el }
 const btn = (cls, text) => {const el=node('button',cls,text);el.type='button';return el}
@@ -20,11 +20,11 @@ function showSheet(modal,title,build){
 }
 function searchBox(body,placeholder,callback){const e=node('input','pa-sheet-search');e.type='search';e.placeholder=placeholder;e.autocomplete='off';e.addEventListener('input',()=>callback(e.value.trim().toLowerCase()));body.append(e);return e}
 function optionButton(text,selected){const b=btn('pa-sheet-option',text);b.setAttribute('aria-pressed',String(selected));return b}
-function installSelect(modal,select,syncs){
-  if(select.dataset.paReady || select.multiple || /(?:_hour|_minute)$/.test(select.name))return
+function installSelect(modal,select,syncs,serviceCategoryPicker=false){
+  if((select.dataset.paReady && !serviceCategoryPicker) || select.multiple || /(?:_hour|_minute)$/.test(select.name))return
   select.dataset.paReady='1';select.classList.add('pa-native-select')
-  const opts=[...select.options],n=select.name||'',direct=['category','leave_meeting_type','edit_leave_meeting_type','repeat_mode','time_type','has_extra_schedule','has_documents','activity_scope','edit_activity_scope','next_action_type'].includes(n) && opts.length<=8 || /_period$/.test(n) && opts.length<=3;
-  const wrap=node('div',direct?'pa-segments':'pa-select-trigger-wrap');wrap.classList.add('pa-enhancement');if(n==='category'||n==='leave_meeting_type'||n==='edit_leave_meeting_type')wrap.classList.add('pa-tile-grid');if(n==='category')wrap.classList.add('pa-category-grid');select.after(wrap)
+  const opts=[...select.options],n=select.name||'',direct=!serviceCategoryPicker && (['category','leave_meeting_type','edit_leave_meeting_type','repeat_mode','time_type','has_extra_schedule','has_documents','activity_scope','edit_activity_scope','next_action_type'].includes(n) && opts.length<=8 || /_period$/.test(n) && opts.length<=3);
+  const wrap=node('div',direct?'pa-segments':'pa-select-trigger-wrap');wrap.classList.add('pa-enhancement');if(direct && ['category','leave_meeting_type','edit_leave_meeting_type'].includes(n))wrap.classList.add('pa-tile-grid');if(direct && n==='category')wrap.classList.add('pa-category-grid');if(serviceCategoryPicker)wrap.classList.add('mobile-category-picker');select.after(wrap)
   function sync(){
     if(direct){const options=[...select.options]; if(wrap.children.length!==options.length || options.some((o,i)=>wrap.children[i]?.dataset.value!==o.value)){
       wrap.replaceChildren(...options.map(o=>{const short= n==='repeat_mode' ? {'每週重複':'每週','每月重複':'每月'}[o.value] : null;const b=btn('pa-segment',short||o.textContent.trim());b.dataset.value=o.value;if(n==='category'&&o.value==='服務行程')b.classList.add('pa-service-main');b.onclick=e=>{e.preventDefault();if(select.disabled||o.disabled)return;select.value=o.value;fire(select)};return b}))
@@ -76,6 +76,24 @@ function installFieldFormLayout(form,syncs){
   if(next){const fields=[...form.querySelectorAll('.field-next-dependent')],hint=form.querySelector('.field-next-hint');const update=()=>{const on=Boolean(next.value);for(const f of fields){f.hidden=!on;f.querySelectorAll('input,select,textarea').forEach(el=>{el.disabled=!on})}if(hint)hint.hidden=!on};syncs.unshift(update);update()}
   for(const period of form.querySelectorAll('select[name$="_period"]')){const row=period.closest('.field-single-time-row'),hour=row?.querySelector('select[name$="_hour"]'),minute=row?.querySelector('select[name$="_minute"]');if(!row||!hour||!minute)continue;period.addEventListener('change',()=>{if(period.value==='不指定'){hour.value='';minute.value='00'}});const update=()=>{row.classList.toggle('pa-field-time-empty',period.value==='不指定'&&!hour.value)};syncs.push(update);update()}
 }
+function installCarriedItems(form,syncs) {
+  const box = form.querySelector('.field-items-grid')
+  if (!box) return
+  const disclosure = node('details','mobile-carried-items span-2')
+  const summary = node('summary')
+  const value = node('span')
+  summary.append(node('strong','','攜帶物品'),value)
+  box.before(disclosure)
+  disclosure.append(summary,box)
+  const sync = () => {
+    const cash = box.querySelector('[name=cash_note]')?.value.trim()
+    const seal = box.querySelector('[name=seal_note]')?.value.trim()
+    const document = box.querySelector('[name=document_note]')?.value.trim()
+    value.textContent = [cash && '現金 ' + cash,seal,document].filter(Boolean).join('、') || '選填'
+  }
+  syncs.push(sync)
+}
+
 export function enhanceSchedulePlanA(modal, staffDepartment){
   const form=modal.querySelector('form');if(!form||form.dataset.planA)return;form.dataset.planA='1';modal.classList.add('pa-modal');const syncs=[];
   installTimePairs(modal,form,syncs);for(const select of form.querySelectorAll('select'))installSelect(modal,select,syncs);
@@ -85,6 +103,14 @@ export function enhanceSchedulePlanA(modal, staffDepartment){
   for(const source of form.querySelectorAll('.checkbox-list'))if(!source.closest('.pa-native-multi')&&source.querySelector('input[name="edit_executor"],input[name="edit_field_executor"]'))installMulti(modal,source,'選擇執行人員',syncs);
   installNotificationGroup(form,syncs);
   installFieldFormLayout(form,syncs);
+  if (!document.body.classList.contains('force-desktop-mode') && matchMedia('(max-width:768px),(pointer:coarse)').matches) {
+    installCarriedItems(form,syncs)
+    if (['scheduleForm','editScheduleForm'].includes(form.id)) {
+      form.classList.add('mobile-service-form')
+      installSelect(modal,form.elements.namedItem('category'),syncs,true)
+      enhanceServiceEditor(form,true)
+    }
+  }
   for(const box of form.querySelectorAll('.document-delivery-box')){const title=box.querySelector('.field-title');if(!title)continue;const count=node('span','pa-delivery-count');title.append(count);const update=()=>count.textContent=`已選 ${box.querySelectorAll('input[type=checkbox]:checked').length} 項`;syncs.push(update);update()}
   if(form.id==='scheduleForm'){const save=form.querySelector('.modal-actions button[type=submit]');if(save)save.textContent='儲存行程'}
   const sync=()=>{for(const f of syncs)f()};form.addEventListener('change',()=>queueMicrotask(sync));form.addEventListener('input',()=>queueMicrotask(sync));sync();

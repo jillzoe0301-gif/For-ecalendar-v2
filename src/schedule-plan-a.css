@@ -103,3 +103,51 @@
  body:not(.force-desktop-mode) .pa-modal :is(#extraScheduleBlock,#editExtraScheduleBlock) .service-extra-multi-field{display:grid!important;gap:5px!important}
  body:not(.force-desktop-mode) .pa-modal #scheduleForm>div[data-section="service"]:not(:has(> :not(.hidden):not(.compact-special-hidden):not([hidden]))){display:none!important;padding:0!important;border:0!important;margin:0!important;min-height:0!important}
 }
+
+.mobile-category-picker {display:none}
+@media (max-width:768px),(pointer:coarse) {
+  body:not(.force-desktop-mode) .pa-modal :is(#scheduleForm,#editScheduleForm).mobile-service-form[data-current-category="服務行程"] {
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-content:start;
+    & :is(#editServiceBlock,#editServiceLocationBlock,.service-top-grid,.service-location-top,[data-section=service],[data-section=common-simple],.schedule-mode-box,.schedule-date-cycle-group,.schedule-time-group,.schedule-mode-box>.inner-grid,.schedule-date-cycle-group>.inner-grid,.schedule-time-group>.inner-grid):not(.hidden):not(.compact-special-hidden) {display:contents!important}
+    & :is(.schedule-mode-box,.schedule-date-cycle-group,.schedule-time-group)>.group-title {display:none!important}
+    & .mobile-category-picker {display:block!important}
+    & .pa-category-grid {display:none!important}
+    & label:has(>select[name=category]) {order:-20!important;grid-column:1!important}
+    & .service-grid>label:has(>select[name=schedule_type]):not(.hidden) {order:-19!important;grid-column:2!important}
+    & label:has(>input[name=customer_name]) {order:-18!important;grid-column:1/-1!important}
+    & label:has(>input[name=start_date]) {order:-17!important;grid-column:1!important}
+    & .edit-disclosure.edit-timing {order:-16!important;grid-column:2!important;align-self:end}
+    & [data-edit-group=timing] {order:-15!important;grid-column:1/-1!important}
+    & :is(#scheduleAssigneeBlock,.edit-assignee-box) {order:-14!important;grid-column:1/-1!important}
+    & label:has(>textarea[name=description]) {order:-13!important;grid-column:1/-1!important}
+    & label:has(>input[name=customer_name]), & label:has(>input[name=start_date]), & label:has(>textarea[name=description]), & label:has(>select[name=category]) {margin-block:0!important}
+    & .edit-assignee-box>.field-hint {display:none}
+    & .schedule-template-row {order:-12!important}
+    & .conditional-service,.schedule-template-row,.form-section>:not(label), & >* {min-width:0;grid-column:1/-1}
+    & .edit-settings {order:10!important}
+    & [data-edit-group=settings] {order:11!important;grid-column:1/-1!important}
+    & .edit-followup {order:12!important}
+    & [data-edit-group=followup] {order:13!important;grid-column:1/-1!important}
+    & .edit-notify {order:14!important}
+    & [data-edit-group=notify] {order:15!important}
+    & .modal-actions {order:30!important}
+    & .edit-disclosure:not([hidden]) {display:flex!important;min-height:44px;align-items:center;justify-content:space-between;gap:8px;background:white;color:#263552;border:1px solid #dce1ed;border-radius:9px;padding:9px 11px;text-align:left}
+    & .edit-disclosure::after {content:'⌄';color:#606e92}
+    & .edit-disclosure[aria-expanded=true]::after {content:'⌃'}
+    & .edit-summary {margin-left:auto;font-size:13px;font-weight:500;overflow-wrap:anywhere}
+    & .service-grid > label.edit-folded[data-edit-group], & .edit-folded, & .edit-disclosure[hidden] {display:none!important}
+  }
+  body:not(.force-desktop-mode) .mobile-carried-items {background:white;border:1px solid #dce1ed;border-radius:10px;padding:0 10px}
+  .mobile-carried-items>summary {display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+  .mobile-carried-items>summary::-webkit-details-marker {display:none}
+  .mobile-carried-items>summary span {margin-left:auto;overflow-wrap:anywhere;color:#536184;font-size:13px}
+  .mobile-carried-items>summary::after {content:'⌄'}
+  .mobile-carried-items[open]>summary::after {content:'⌃'}
+  .mobile-carried-items .field-items-grid>.field-title {display:none}
+  .mobile-record-page .record-view-tabs {display:flex;gap:3px;background:#eff1fa;border:1px solid #dce0f2;border-radius:10px;padding:3px}
+  .mobile-record-page .record-view-tabs button {flex:1;min-height:42px;background:transparent;border:0;border-radius:7px}
+  .mobile-record-page .record-view-tabs button[aria-pressed=true] {color:white;background:#5559dd}
+  .mobile-record-page .content-card:has(.record-view-tabs) .my-record-pending-row {grid-template-columns:minmax(0,1fr) auto auto!important}
+  .mobile-record-page .content-card:has(.record-view-tabs) .my-record-item-info {display:grid}
+  .mobile-record-page .record-history .service-record-filter {grid-template-columns:minmax(0,1fr)!important}
+}

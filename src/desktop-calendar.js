@@ -79,16 +79,16 @@ function multi(anchor,host,source,title,{overview=false,group=false,extra=false,
     }
   },group)
 }
-function enhanceServiceEditor(form) {
+export function enhanceServiceEditor(form, mobile = false) {
   const field = name => form.elements.namedItem(name)
   const groupNodes = {
-    timing: [form.querySelector('.edit-time-type-field'), form.querySelector('#editTimeRangeBlock')],
-    settings: [...form.querySelectorAll('.edit-status-field, .edit-note-field, #editServiceBlock > label:not(:has([name=schedule_type])), .extra-schedule-box, .service-record-box, .service-general-address-field, .edit-schedule-mode-box .inner-grid > :not(:has([name=start_date]))')],
+    timing: [field('time_type')?.closest('label'), form.querySelector('#editTimeRangeBlock, #timeRangeBlock')],
+    settings: [...form.querySelectorAll('.edit-status-field, .schedule-status-field, .edit-note-field, :is(#editServiceBlock,.service-top-grid) > label:not(:has([name=schedule_type])), .extra-schedule-box, .service-record-box, .service-general-address-field, .vehicle-doc-row, :is(.edit-schedule-mode-box,.schedule-date-cycle-group) .inner-grid > :not(:has([name=start_date]))')],
     followup: [form.querySelector('.medical-followup-inline-box')],
     notify: [form.querySelector('.pa-notification-group')]
   }
   const controls = {}
-  for (const [key, title] of Object.entries({timing:'時間', settings:'行程模式、附加行程與服務設定', followup:'下次回診', notify:'通知對象'})) {
+  for (const [key, title] of Object.entries({timing:'時間', settings:mobile ? '行程設定' : '行程模式、附加行程與服務設定', followup:'下次回診', notify:'通知對象'})) {
     const trigger = button('', 'edit-disclosure edit-' + key)
     const summary = el('span', 'edit-summary')
     trigger.append(el('strong', '', title), summary)
@@ -114,7 +114,7 @@ function enhanceServiceEditor(form) {
     const clock = prefix => value(prefix + '_hour') ? value(prefix + '_hour') + ':' + value(prefix + '_minute').padStart(2,'0') : ''
     const range = [clock('start'), clock('end')].filter(Boolean).join('–')
     controls.timing.textContent = [value('time_type'), value('time_type') !== '不指定' ? range : ''].filter(Boolean).join(' ')
-    controls.timing.parentElement.hidden = form.querySelector('.edit-time-type-field').classList.contains('hidden')
+    controls.timing.parentElement.hidden = Boolean(groupNodes.timing[0]?.closest('.hidden'))
     const extra = selectedNames('.service-extra-check-list input:checked')
     controls.settings.textContent = [value('repeat_mode'), ...extra].filter(Boolean).join('、')
     const medical = groupNodes.followup[0]

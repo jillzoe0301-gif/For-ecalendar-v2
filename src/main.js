@@ -10965,10 +10965,10 @@ async function openMeetingRoomModal(defaults = {}) {
       </div>
 
       <form id="meetingRoomForm" class="form-grid">
-        ${isMobileCalendarLayout() ? '' : `<label class="room-title-first">
+        <label class="room-title-first">
           會議名稱
           <input name="title" required placeholder="請輸入會議名稱">
-        </label>`}
+        </label>
         <label>
           會議室
           <select name="room" required>${meetingRoomOptionsHtml(defaultRoom)}</select>
@@ -10992,10 +10992,6 @@ async function openMeetingRoomModal(defaults = {}) {
           </div>
         </label>
 
-        ${isMobileCalendarLayout() ? `<label class="span-2">
-          會議名稱
-          <input name="title" required placeholder="請輸入會議名稱">
-        </label>` : ''}
         <label>
           部門
           <select name="department" id="meetingDepartmentSelect">
@@ -16706,11 +16702,6 @@ function renderAssignedReminderItem(row) {
 }
 
 function openReminderCalendar() {
-  if (isMobileCalendarLayout()) {
-    currentPage = 'personalSchedule'
-    renderApp()
-    return
-  }
   currentPage = 'scheduleOverview'
   resetOverviewToPersonalWeek({ persist: false })
   saveOverviewFiltersPreference()
@@ -16749,7 +16740,7 @@ function openAssignedReminderModal(rows = getNewAssignedScheduleRows()) {
 
       <div class="modal-actions login-reminder-actions">
         <button type="button" class="secondary-btn" data-close-assigned-reminder>我知道了</button>
-        <button type="button" class="primary-btn" data-go-assigned-personal>${isMobileCalendarLayout() ? '前往個人行程表' : '查看我的行程'}</button>
+        <button type="button" class="primary-btn" data-go-assigned-personal>查看我的行程</button>
       </div>
     </div>
   `
@@ -16880,7 +16871,7 @@ function openLoginDailyReminderModal(groups = getLoginDailyReminderRows()) {
       ${!taskCount ? '<div class="for-e-reminder-empty">今天沒有待辦、待確認提醒或行程。</div>' : ''}
       <p class="for-e-reminder-note">已完成、取消、刪除或時間已過的事項不顯示。</p>
     </div>
-    <div class="modal-actions login-reminder-actions for-e-reminder-actions"><button type="button" class="secondary-btn" data-close-login-reminder>今天先關閉</button><button type="button" class="primary-btn" data-go-personal-schedule>${isMobileCalendarLayout() ? '前往個人行程表' : '查看我的行程'}</button></div>
+    <div class="modal-actions login-reminder-actions for-e-reminder-actions"><button type="button" class="secondary-btn" data-close-login-reminder>今天先關閉</button><button type="button" class="primary-btn" data-go-personal-schedule>查看我的行程</button></div>
   </div>`
 
   document.body.appendChild(modal)
@@ -19042,7 +19033,7 @@ function updateMyServiceRecordReminderUI() {
   }
   const desktop = !isMobileCalendarLayout()
   const items = Array.isArray(data.items) ? [...data.items] : []
-  if (desktop) items.sort((a, b) => Number(Boolean(b.overdue)) - Number(Boolean(a.overdue)) || String(a.schedule_date || '').localeCompare(String(b.schedule_date || '')))
+  items.sort((a, b) => Number(Boolean(b.overdue)) - Number(Boolean(a.overdue)) || String(a.schedule_date || '').localeCompare(String(b.schedule_date || '')))
   const count = document.querySelector('[data-record-tab-count]')
   if (count) count.textContent = `（${total}）`
 
@@ -24933,7 +24924,7 @@ function matchesServiceRecordFilters(record, onlyMine = false) {
 }
 
 function renderServiceRecordFilterForm(onlyMine, sourceRecords) {
-  const monthPicker = onlyMine && !isMobileCalendarLayout()
+  const monthPicker = onlyMine
   const statusOptions = ['全部', '未繳交', '超過2週', '已繳交']
     .map(item => `<option value="${item}" ${serviceRecordFilters.status === item ? 'selected' : ''}>${item}</option>`)
     .join('')
@@ -25192,10 +25183,9 @@ function renderRecordSubmit() {
   const sourceRecords = getEffectiveServiceRecords()
   const records = sourceRecords.filter(record => matchesServiceRecordFilters(record, true))
 
-  const desktop = !isMobileCalendarLayout()
   const history = recordSubmitView === 'history'
   return `
-    <div class="page-toolbar mobile-list-toolbar" data-record-view="${desktop ? recordSubmitView : 'mobile'}">
+    <div class="page-toolbar mobile-list-toolbar" data-record-view="${recordSubmitView}">
       <div>
         <h3>紀錄單繳交</h3>
         <p class="muted">翻譯查看自己的服務紀錄單繳交狀況。</p>
@@ -25208,12 +25198,12 @@ function renderRecordSubmit() {
 
     ${serviceRecordsLoading ? '<div class="notice">正在讀取紀錄單繳交狀況...</div>' : ''}
     ${serviceRecordsError ? `<div class="error-card">讀取紀錄單失敗：${escapeHtml(serviceRecordsError)}</div>` : ''}
-    ${desktop ? `<nav class="record-view-tabs" aria-label="紀錄單檢視">
+    <nav class="record-view-tabs ${isMobileCalendarLayout() ? '' : 'desktop-record-tabs'}" aria-label="紀錄單檢視">
       <button type="button" data-record-tab="pending" aria-pressed="${!history}">待繳交<span data-record-tab-count></span></button>
       <button type="button" data-record-tab="history" aria-pressed="${history}">歷史紀錄</button>
-    </nav>` : ''}
-    <div ${desktop && history ? 'hidden' : ''}><section class="my-record-pending-panel" aria-label="本人待繳紀錄單"></section></div>
-    <div class="${desktop ? 'record-history' : ''}" ${desktop && !history ? 'hidden' : ''}>
+    </nav>
+    <div ${history ? 'hidden' : ''}><section class="my-record-pending-panel" aria-label="本人待繳紀錄單"></section></div>
+    <div class="record-history" ${!history ? 'hidden' : ''}>
     <h4 class="my-record-history-title">依月份查詢紀錄</h4>
 
     ${renderServiceRecordFilterForm(true, sourceRecords)}
