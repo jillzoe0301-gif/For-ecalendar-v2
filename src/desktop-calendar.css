@@ -592,3 +592,29 @@
 #app .people-action-menu .user-action-btn {display:block;text-align:left;white-space:nowrap;padding:7px 10px;height:auto;min-height:32px;border:0;background:white;color:#35446d;border-radius:4px}
 #app .people-action-menu .user-action-btn:is(:hover,:focus-visible) {background:#eff2ff}
 #app .people-action-menu .user-action-btn:is(.is-disable,.is-delete) {color:#a63b35}
+
+.field-description-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.dc-field-table .field-description-text {
+  min-width: 10em;
+  max-width: 32em;
+}
+.record-department-group {
+  margin: 6px 0;
+  border: 1px solid #dbe2ee;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.record-department-group > summary {
+  padding: 9px 12px;
+  background: #f2f5fb;
+  color: #344369;
+  cursor: pointer;
+  font-weight: 700;
+}
+.record-department-group > summary small {
+  margin-inline-start: 6px;
+  font-weight: 500;
+}

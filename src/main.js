@@ -7982,8 +7982,7 @@ function renderApp() {
   const downloadServiceRecordMonthDetailBtn = document.querySelector('#downloadServiceRecordMonthDetailBtn')
   if (downloadServiceRecordMonthDetailBtn) {
     downloadServiceRecordMonthDetailBtn.addEventListener('click', () => {
-      const onlyMine = currentPage === 'recordSubmit'
-      const rows = getEffectiveServiceRecords().filter(record => matchesServiceRecordFilters(record, onlyMine))
+      const rows = getServiceRecordCsvRows()
       if (!rows.length) return alert('選擇月份目前沒有可下載的服務紀錄單明細。')
       const range = getServiceRecordDateRange()
       downloadCsv(`FOR-e_服務紀錄單明細_${range.ym}.csv`, getServiceRecordCsvColumns(), rows)
@@ -10048,7 +10047,7 @@ function renderDesktopFieldDetailTable(rows) {
   return `
     <div class="dc-field-table-wrap">
       <table class="dc-field-table">
-        <thead><tr><th>日期</th><th>外務人員</th><th>目的</th><th>地點 / 地址</th><th>指派者</th><th>狀態</th><th>操作</th></tr></thead>
+        <thead><tr><th>日期</th><th>外務人員</th><th>目的</th><th>地點 / 地址</th><th>內容</th><th>指派者</th><th>狀態</th><th>操作</th></tr></thead>
         <tbody>
           ${rows.map(row => {
             const result = getFieldResultFromRow(row)
@@ -10065,6 +10064,7 @@ function renderDesktopFieldDetailTable(rows) {
               <td><strong>${escapeHtml(location)}</strong>${title && title !== '-' && title !== location ? `<small>${escapeHtml(title)}</small>` : ''}
                 ${row.address ? `<small class="copyable-address-text field-detail-address-copy" data-copy-card-address="${escapeHtml(row.address)}" title="點擊複製地址">${escapeHtml(row.address)}</small>` : ''}
                 ${result ? `<div class="field-detail-result">${renderFieldResultReminder(row)}</div>` : ''}</td>
+              <td class="field-description-text">${escapeHtml(row.description?.trim() || '—')}</td>
               <td>${people.showCreator && people.creatorText ? escapeHtml(people.creatorText) : '—'}</td>
               <td><span class="dc-field-status ${row.status === '已完成' ? 'is-done' : row.status === '取消' ? 'is-cancelled' : 'is-active'}">${escapeHtml(getScheduleStatusLabel(row))}</span></td>
               <td>${renderFieldDetailActionButtons(row)}</td>
@@ -10107,6 +10107,7 @@ function renderFieldDetailList(rows) {
                 ${row.address ? '｜地址：<span class="copyable-address-text field-detail-address-copy" data-copy-card-address="' + escapeHtml(row.address) + '" title="點擊複製地址">' + escapeHtml(row.address) + '</span>' : ''}
               </div>
               
+              ${row.description?.trim() ? `<div class="field-description-text">內容：${escapeHtml(row.description.trim())}</div>` : ''}
               ${specialReminders.length ? `<div class="field-detail-badges">${specialReminders.map(item => `<span class="field-special-badge">${renderFieldSpecialReminderIcon(item)} ${escapeHtml(getFieldSpecialReminderDisplay(item))}</span>`).join('')}</div>` : ''}
               ${result ? `<div class="field-detail-result">${renderFieldResultReminder(row)}</div>` : ''}
             </div>
@@ -13582,7 +13583,7 @@ function getStatsFilteredPersonSchedules() {
 function getStatsFilteredServiceRecords() {
   const range = getStatsDateRange()
 
-  return getEffectiveServiceRecords().filter(isActiveServiceRecord).filter(record => {
+  return getServiceRecordReportRows().filter(record => {
     const date = record.schedule_date || ''
     if (range.start && date < range.start) return false
     if (range.end && date > range.end) return false
@@ -16208,7 +16209,9 @@ function getScheduleCsvColumns() {
 }
 
 function getServiceRecordCsvRows() {
-  return getEffectiveServiceRecords().filter(record => matchesServiceRecordFilters(record, currentPage === 'recordSubmit'))
+  const onlyMine = currentPage === 'recordSubmit'
+  const records = onlyMine ? getEffectiveServiceRecords() : getServiceRecordReportRows()
+  return records.filter(record => matchesServiceRecordFilters(record, onlyMine))
 }
 
 function getServiceRecordCsvColumns() {
@@ -18631,6 +18634,7 @@ function renderDesktopHealthPage(rows) {
   const normal = ordered.filter(row => row.status === 'ok')
   return `<section class="management-health">
     <div class="page-toolbar"><h3>系統檢查</h3><div class="toolbar-actions">
+      ${canSeePage(pages.find(page => page.key === 'options'), getRoleName()) ? '<button type="button" class="secondary-btn" data-page="options">返回管理中心</button>' : ''}
       <button class="secondary-btn" id="copyHealthReportBtn">複製檢查報告</button><button class="secondary-btn" id="refreshBtn">重新整理</button>
     </div></div>
     <div class="management-checks"><h4>待確認項目（${issues.length}）</h4>
@@ -24349,9 +24353,18 @@ function getEffectiveServiceRecords(sourceRecords = serviceRecords) {
   return [...physicalByKey.values()].filter(isActiveServiceRecord)
 }
 
+function isServiceRecordReportStaff(staff) {
+  const position = staff?.position || staff?.position_name || staff?.title || ''
+  return normalizePositionLabel(position).split(/[/、,，|｜]/).some(job => job === '雙語人員' || job === '雙語舍監')
+}
+
+function getServiceRecordReportRows() {
+  return getEffectiveServiceRecords().filter(record => isServiceRecordReportStaff(getServiceRecordStaffById(record.staff_id)))
+}
+
 function getServiceRecordDepartment(record) {
   const schedule = getServiceRecordSchedule(record)
-  return record.department_name || schedule?.department_name || '-'
+  return getServiceRecordStaffById(record.staff_id)?.department_name || record.department_name || schedule?.department_name || '-'
 }
 
 function getServiceRecordScheduleType(record) {
@@ -24620,12 +24633,12 @@ function renderServiceRecordDetailTitle() {
   `
 }
 
-function getServiceRecordDepartmentOptions() {
-  return ['全部', ...sortDepartmentNamesByFixedOrder(getEffectiveServiceRecords().map(getServiceRecordDepartment).filter(item => item && item !== '-'))]
+function getServiceRecordDepartmentOptions(records) {
+  return ['全部', ...sortDepartmentNamesByFixedOrder(records.map(getServiceRecordDepartment).filter(item => item && item !== '-'))]
 }
 
-function getServiceRecordTypeOptions() {
-  return ['全部', ...new Set(getEffectiveServiceRecords().map(getServiceRecordScheduleType).filter(item => item && item !== '-'))]
+function getServiceRecordTypeOptions(records) {
+  return ['全部', ...new Set(records.map(getServiceRecordScheduleType).filter(item => item && item !== '-'))]
 }
 
 function buildServiceRecordOptionList(items, selectedValue) {
@@ -24865,13 +24878,13 @@ function matchesServiceRecordFilters(record, onlyMine = false) {
   return true
 }
 
-function renderServiceRecordFilterForm(onlyMine = false) {
+function renderServiceRecordFilterForm(onlyMine, sourceRecords) {
   const statusOptions = ['全部', '未繳交', '超過2週', '已繳交']
     .map(item => `<option value="${item}" ${serviceRecordFilters.status === item ? 'selected' : ''}>${item}</option>`)
     .join('')
-  const departmentOptions = buildServiceRecordOptionList(getServiceRecordDepartmentOptions(), serviceRecordFilters.department || '全部')
-  const typeOptions = buildServiceRecordOptionList(getServiceRecordTypeOptions(), serviceRecordFilters.scheduleType || '全部')
-  const staffOptions = onlyMine ? '' : `<label>翻譯 / 人員<select name="staffId"><option value="全部" ${serviceRecordFilters.staffId === '全部' ? 'selected' : ''}>全部人員</option>${staffList.map(staff => `<option data-department="${escapeHtml(staff.department_name || '')}" value="${staff.staff_id}" ${serviceRecordFilters.staffId === staff.staff_id ? 'selected' : ''}>${escapeHtml(staff.name || '-')}</option>`).join('')}</select></label>`
+  const departmentOptions = buildServiceRecordOptionList(getServiceRecordDepartmentOptions(sourceRecords), serviceRecordFilters.department || '全部')
+  const typeOptions = buildServiceRecordOptionList(getServiceRecordTypeOptions(sourceRecords), serviceRecordFilters.scheduleType || '全部')
+  const staffOptions = onlyMine ? '' : `<label>翻譯 / 人員<select name="staffId"><option value="全部" ${serviceRecordFilters.staffId === '全部' ? 'selected' : ''}>全部人員</option>${staffList.filter(isServiceRecordReportStaff).map(staff => `<option data-department="${escapeHtml(staff.department_name || '')}" value="${staff.staff_id}" ${serviceRecordFilters.staffId === staff.staff_id ? 'selected' : ''}>${escapeHtml(staff.name || '-')}</option>`).join('')}</select></label>`
   const departmentField = onlyMine ? '' : `<label>部門<select name="department">${departmentOptions}</select></label>`
   return `
     <form id="serviceRecordFilterForm" ${onlyMine ? '' : 'data-desktop-report="records"'} class="service-record-filter service-record-filter-upgraded">
@@ -24963,14 +24976,8 @@ function renderServiceRecordList(records, emptyText) {
 }
 
 
-function renderServiceRecordSimplePeriodTable(title, subtitle, rows, firstColumnTitle = '人員') {
-  return `
-    <section class="clean-stats-section service-record-period-section">
-      <div class="section-title-row">
-        <h4>${title}</h4>
-        <span>${subtitle}</span>
-      </div>
-      ${rows.length ? `
+function renderServiceRecordTotalsTable(rows, firstColumnTitle) {
+  return rows.length ? `
         <div class="simple-stat-table-wrap service-record-period-wrap">
           <div class="simple-stat-table service-record-period-table">
             <div class="simple-stat-head">
@@ -24991,7 +24998,17 @@ function renderServiceRecordSimplePeriodTable(title, subtitle, rows, firstColumn
             `).join('')}
           </div>
         </div>
-      ` : '<div class="empty-state">目前沒有符合條件的服務紀錄單。</div>'}
+      ` : '<div class="empty-state">目前沒有符合條件的服務紀錄單。</div>'
+}
+
+function renderServiceRecordSimplePeriodTable(title, subtitle, rows, firstColumnTitle = '人員') {
+  return `
+    <section class="clean-stats-section service-record-period-section">
+      <div class="section-title-row">
+        <h4>${title}</h4>
+        <span>${subtitle}</span>
+      </div>
+      ${renderServiceRecordTotalsTable(rows, firstColumnTitle)}
     </section>
   `
 }
@@ -25046,28 +25063,55 @@ function renderServiceRecordDepartmentSplitStatusV3(records) {
 
 
 
-function renderServiceRecordUnifiedStatus(records) {
+function groupServiceRecordsByDepartment(records) {
+  const groups = new Map()
+  for (const record of records) {
+    const value = getServiceRecordDepartment(record)
+    const name = value === '-' ? '未設定部門' : value
+    if (!groups.has(name)) groups.set(name, [])
+    groups.get(name).push(record)
+  }
+  return new Map(sortDepartmentNamesByFixedOrder([...groups.keys()]).map(name => [name, groups.get(name)]))
+}
+
+function renderServiceRecordGroups(groups, renderRows) {
+  if (!groups.size) return '<div class="empty-state">目前沒有符合條件的服務紀錄單。</div>'
+  return [...groups].map(([name, records], index) => {
+    const people = new Set(records.map(record => record.staff_id)).size
+    return `<details class="record-department-group" ${index === 0 ? 'open' : ''}>
+      <summary>${escapeHtml(name)} <small>${people} 人 · ${records.length} 筆</small></summary>
+      ${renderRows(records)}
+    </details>`
+  }).join('')
+}
+
+function renderServiceRecordUnifiedStatus(records, groups) {
   const range = getServiceRecordDateRange()
-  const personRows = summarizeServiceRecordRows(
-    records,
-    record => record.staff_id || record.staff_name || '未指定',
-    record => record.staff_name || '-'
-  )
-  const departmentRows = summarizeServiceRecordDepartmentGroupRows(records)
+  const departmentRows = summarizeServiceRecordRows(records, getServiceRecordDepartment, record => {
+    const name = getServiceRecordDepartment(record)
+    return name === '-' ? '未設定部門' : name
+  }).sort((a, b) => compareDepartmentNames(a.label, b.label))
   return `
-    ${renderServiceRecordSimplePeriodTable('全部繳交狀況－人員', range.label, personRows, '人員')}
-    ${renderServiceRecordSimplePeriodTable('全部繳交狀況－部門', range.label, departmentRows, '部門')}
+    <section class="clean-stats-section service-record-period-section">
+      <div class="section-title-row"><h4>人員繳交狀況</h4><span>${escapeHtml(range.label)}</span></div>
+      ${renderServiceRecordGroups(groups, rows => renderServiceRecordTotalsTable(
+        summarizeServiceRecordRows(rows, record => record.staff_id, getServiceRecordExecutor), '人員'
+      ))}
+    </section>
+    ${renderServiceRecordSimplePeriodTable('部門繳交狀況', range.label, departmentRows, '部門')}
   `
 }
 
 function renderServiceRecordDashboard() {
-  const records = getEffectiveServiceRecords().filter(record => matchesServiceRecordFilters(record, false))
+  const sourceRecords = getServiceRecordReportRows()
+  const records = sourceRecords.filter(record => matchesServiceRecordFilters(record, false))
+  const groups = groupServiceRecordsByDepartment(records)
 
   return `
     <div class="page-toolbar">
       <div>
         <h3>服務紀錄單</h3>
-        <p class="muted">管理員 / 主管依年份與月份查看服務紀錄單繳交狀況。</p>
+        <p class="muted">依部門查看雙語人員與雙語舍監的服務紀錄單繳交狀況。</p>
       </div>
       <div class="toolbar-actions">
         <button class="secondary-btn" id="resetServiceRecordFilterBtn">清除條件</button>
@@ -25078,17 +25122,18 @@ function renderServiceRecordDashboard() {
     ${serviceRecordsLoading ? '<div class="notice">正在讀取服務紀錄單...</div>' : ''}
     ${serviceRecordsError ? `<div class="error-card">讀取服務紀錄單失敗：${escapeHtml(serviceRecordsError)}</div>` : ''}
 
-    ${renderServiceRecordFilterForm(false)}
+    ${renderServiceRecordFilterForm(false, sourceRecords)}
     ${renderServiceRecordSummary(records)}
-    ${renderServiceRecordUnifiedStatus(records)}
+    ${renderServiceRecordUnifiedStatus(records, groups)}
     ${renderServiceRecordDetailTitle()}
-    ${renderServiceRecordList(records, '目前沒有符合條件的服務紀錄單。')}
+    <div class="record-department-details">${renderServiceRecordGroups(groups, rows => renderServiceRecordList(rows))}</div>
   `
 }
 
 
 function renderRecordSubmit() {
-  const records = getEffectiveServiceRecords().filter(record => matchesServiceRecordFilters(record, true))
+  const sourceRecords = getEffectiveServiceRecords()
+  const records = sourceRecords.filter(record => matchesServiceRecordFilters(record, true))
 
   return `
     <div class="page-toolbar mobile-list-toolbar">
@@ -25107,7 +25152,7 @@ function renderRecordSubmit() {
     <section class="my-record-pending-panel" aria-label="本人待繳紀錄單"></section>
     <h4 class="my-record-history-title">依月份查詢紀錄</h4>
 
-    ${renderServiceRecordFilterForm(true)}
+    ${renderServiceRecordFilterForm(true, sourceRecords)}
     ${renderServiceRecordSummary(records)}
     ${renderServiceRecordDetailTitle()}
     ${renderServiceRecordList(records, '目前沒有需要繳交的服務紀錄單。')}
