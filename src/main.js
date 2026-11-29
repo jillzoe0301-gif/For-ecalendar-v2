@@ -8427,11 +8427,6 @@ function renderApp() {
     })
   }
 
-  document.querySelectorAll('[data-view-schedule]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      openScheduleDetail(btn.dataset.viewSchedule, btn.dataset.occurrenceDate || '')
-    })
-  })
 
   document.querySelectorAll('[data-birthday-staff-id]').forEach(btn => {
     btn.addEventListener('click', event => {
@@ -14888,7 +14883,7 @@ function getScheduleColorInlineStyle(row) {
       [row.schedule_type, row.sub_type].some(type => String(type || '').trim() === '送工') &&
       shouldUseSimpleServiceGeneralCard(row) &&
       colorKey !== '延期處理') {
-    return 'background:#DFEDFC;border:4px solid #DFEDFC;border-left-color:#4B7DDB;--schedule-accent:#4B7DDB;--schedule-tag-bg:#DFEDFC;--schedule-tag-text:#274E93;'
+    return '--schedule-card-surface:#DFEDFC;background:#DFEDFC;border:4px solid #DFEDFC;border-left-color:#4B7DDB;--schedule-accent:#4B7DDB;--schedule-tag-bg:#DFEDFC;--schedule-tag-text:#274E93;'
   }
   return getScheduleColorInlineStyleByKey(colorKey, row)
 }
@@ -26165,6 +26160,14 @@ function renderScheduleMobileDetail(row, values) {
     ${other ? `<details class="sd-other"><summary>其他紀錄資訊</summary><div class="sd-section-body">${other}</div></details>` : ''}</div>`
 }
 
+// Calendar rows may be refreshed after the initial page bindings.
+document.querySelector('#app').addEventListener('click', event => {
+  const button = event.target.closest('[data-view-schedule]')
+  if (button && !event.defaultPrevented) {
+    openScheduleDetail(button.dataset.viewSchedule, button.dataset.occurrenceDate || '')
+  }
+})
+
 function openScheduleDetail(scheduleId, occurrenceDate = '') {
   const row = schedules.find(item => item.schedule_id === scheduleId)
   if (!row) return
@@ -35802,6 +35805,8 @@ if (!window.__FOR_E_CALENDAR_DRAG_SCROLL_V313D_BOUND__) {
   }
 
   document.addEventListener('pointerdown', event => {
+    // A new press starts a new gesture, including a click immediately after a drag.
+    suppressScroller = null
     if (event.pointerType === 'touch') {
       activeTouchPointers.add(event.pointerId)
       if (activeTouchPointers.size > 1 || event.isPrimary === false) {
@@ -35887,7 +35892,7 @@ if (!window.__FOR_E_CALENDAR_DRAG_SCROLL_V313D_BOUND__) {
 
   const suppressClickAfterPan = event => {
     if (!suppressScroller || Date.now() > suppressUntil) return
-    if (!event.target?.closest?.(dragSelector)) return
+    if (!suppressScroller.contains(event.target)) return
     event.preventDefault()
     event.stopPropagation()
     if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation()

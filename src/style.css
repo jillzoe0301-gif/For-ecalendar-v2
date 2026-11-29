@@ -6401,7 +6401,7 @@ label.record-modal-check {
 .week-schedule-card[style],
 .field-week-schedule-card[style],
 .meeting-room-card[style] {
-  background: #ffffff !important;
+  background: var(--schedule-card-surface, #ffffff) !important;
   color: #111827 !important;
   border-color: #e5e7eb !important;
   border-left-width: 5px !important;
@@ -6458,7 +6458,7 @@ label.record-modal-check {
 .week-schedule-card[style],
 .field-week-schedule-card[style],
 .meeting-room-card[style] {
-  background: #ffffff !important;
+  background: var(--schedule-card-surface, #ffffff) !important;
   border-color: var(--schedule-accent, var(--border)) !important;
   border-left-width: 1px !important;
   border-left-style: solid !important;
@@ -6518,7 +6518,7 @@ label.record-modal-check {
   border-width: 2px !important;
   border-style: solid !important;
   border-color: var(--schedule-accent, var(--border)) !important;
-  background: #ffffff !important;
+  background: var(--schedule-card-surface, #ffffff) !important;
 }
 
 .meeting-room-card[style] {
@@ -13439,7 +13439,7 @@ body {
   border-width: 4px !important;
   border-style: solid !important;
   border-color: var(--schedule-accent, #4E71FF) !important;
-  background: #ffffff !important;
+  background: var(--schedule-card-surface, #ffffff) !important;
 }
 
 /* 顏色設定手動色碼欄位維持可編輯樣式 */
@@ -13462,7 +13462,7 @@ body {
   border-width: 4px !important;
   border-style: solid !important;
   border-color: var(--schedule-accent, #4E71FF) !important;
-  background: #ffffff !important;
+  background: var(--schedule-card-surface, #ffffff) !important;
 }
 
 
@@ -21712,7 +21712,7 @@ button[data-page="administrativeAnnouncement"] .nav-icon-img {
   margin: 4px auto !important;
   padding: 9px 11px !important;
   border-radius: 16px !important;
-  background: #ffffff !important;
+  background: var(--schedule-card-surface, #ffffff) !important;
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06) !important;
   text-align: left !important;
   overflow: hidden !important;
@@ -21922,7 +21922,7 @@ button[data-page="administrativeAnnouncement"] .nav-icon-img {
   margin: 5px auto !important;
   padding: 10px 12px !important;
   border-radius: 16px !important;
-  background: #ffffff !important;
+  background: var(--schedule-card-surface, #ffffff) !important;
   text-align: left !important;
   box-sizing: border-box !important;
   overflow: hidden !important;
