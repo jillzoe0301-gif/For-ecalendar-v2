@@ -229,7 +229,7 @@ function openListFilter(select, trigger, title) {
 export function bindDesktopListFilters() {
   const report = document.querySelector('form[data-desktop-report]')
   if (report) bindReportLayout(report)
-  for (const select of document.querySelectorAll('#searchForm select, #assignedTrackingCompletedFilter, [data-desktop-report] select')) {
+  for (const select of document.querySelectorAll('#searchForm select, #assignedTrackingCompletedFilter, [data-desktop-report] select, .people-filter select')) {
     const binding = listFilterBindings.get(select)
     if (!listFilterBreakpoint.matches) {
       if (binding) {
@@ -241,7 +241,7 @@ export function bindDesktopListFilters() {
       continue
     }
     if (binding) { binding.sync(); continue }
-    const title = select.closest('form[data-desktop-report]')
+    const title = select.closest('form[data-desktop-report], .people-filter')
       ? select.closest('label').firstChild.textContent.trim()
       : filterTitles[select.name] || '完成狀態'
     const trigger = button('', 'dc-trigger dc-list-filter')

@@ -562,3 +562,33 @@
 .dir-badge {display:inline-block;padding:2px 6px;color:#485cb0;background:#f0f2ff;border-radius:5px}
 .dir-show-team {margin:4px}
 .dir-table input[type=checkbox] {width:16px;height:16px;vertical-align:middle}
+
+/* Personnel directory controls */
+#app .people-directory .people-filter {display:flex;flex-flow:row wrap;align-items:end;justify-content:flex-start;gap:8px;width:100%;margin:0;padding:10px 12px;border:1px solid #dde3f2;border-radius:10px;background:#fafbfe;box-sizing:border-box}
+#app .people-filter > label {display:grid;grid-template-columns:minmax(0,1fr);justify-content:start;justify-items:stretch;text-align:left;gap:4px;min-width:0;margin:0;font-size:14px;font-weight:650}
+.people-filter > label:first-child {width:clamp(180px,22vw,350px)}
+.people-filter > label:nth-child(2) {width:140px}
+.people-filter > label:nth-child(3) {width:195px}
+.people-filter > label:nth-child(4) {width:104px}
+#app .people-filter :is(input,select,.dc-list-filter) {height:36px;width:100%;min-width:0}
+#app .people-filter > button {height:36px;align-self:end}
+.people-filter .dc-list-source {display:none!important}
+#app .people-directory label.people-switch {display:inline-flex;position:relative;align-items:center;gap:6px;cursor:pointer;font-weight:600;color:#435274;white-space:nowrap;width:auto;margin:0;min-height:32px;padding:0}
+.people-switch input {position:absolute;opacity:0;inset-inline-start:0}
+.people-track {position:relative;width:36px;height:20px;border-radius:20px;background:#8791a3;pointer-events:none}
+.people-track::after {content:'';position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:white}
+.people-switch input:checked + .people-track {background:#525fd0}
+.people-switch input:checked + .people-track::after {transform:translateX(16px)}
+.people-switch input:focus-visible + .people-track {outline:2px solid #3c4dc1;outline-offset:3px}
+.people-switch input:disabled + .people-track {opacity:.65}
+.people-switch:has(input:disabled) {cursor:default}
+.people-switch .people-on,.people-switch input:checked ~ .people-off {display:none}
+.people-switch input:checked ~ .people-on {display:inline}
+.people-directory .dir-row-menu summary {list-style:none;display:inline-flex;align-items:center;gap:6px;border-radius:7px}
+.people-directory .dir-row-menu summary::-webkit-details-marker {display:none}
+.people-directory .dir-row-menu summary::after {content:'▾';font-size:11px}
+.people-directory .dir-row-menu[open] summary::after {transform:rotate(180deg)}
+#app .people-directory .people-action-menu > div {min-width:145px;padding:5px;gap:1px}
+#app .people-action-menu .user-action-btn {display:block;text-align:left;white-space:nowrap;padding:7px 10px;height:auto;min-height:32px;border:0;background:white;color:#35446d;border-radius:4px}
+#app .people-action-menu .user-action-btn:is(:hover,:focus-visible) {background:#eff2ff}
+#app .people-action-menu .user-action-btn:is(.is-disable,.is-delete) {color:#a63b35}
