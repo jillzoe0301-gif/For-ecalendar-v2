@@ -418,26 +418,47 @@
 .options-desktop .option-group-card:not(.reminder-setting-card) > .option-group-head,
 .options-desktop .option-mini-actions,
 .options-desktop .option-action-tip { display:none!important }
-.options-desktop .options-toolbar { justify-content:flex-end; margin:0!important }
+/* Keep the page header and editor on the same reading width on large screens. */
+#app .topbar:has(+ .options-desktop), #app .content-card.options-desktop {
+  box-sizing:border-box; width:100%; max-width:1200px; margin-inline:auto;
+}
+#app .options-desktop {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+}
+.options-desktop > :where(form,.notice) { grid-column:1 / -1 }
+#app .options-desktop .options-toolbar {
+  grid-column:2; grid-row:1; justify-self:end; width:auto;
+  flex-flow:row nowrap; margin:0!important;
+}
 .options-desktop .options-toolbar details { position:relative; z-index:8 }
 .options-desktop .options-toolbar summary { color:#45517d; font-weight:650; padding:6px 10px; cursor:pointer }
 .options-desktop .options-toolbar details > div { position:absolute; right:0; background:white; padding:6px; width:max-content; border:1px solid #dce1f1; border-radius:8px; box-shadow:0 4px 14px #26325420 }
 .options-desktop .options-toolbar details button { display:block; width:100%; margin:2px 0 }
-.options-desktop .option-storage { color:#596078; font-size:14px }
-.options-desktop .option-management-form { max-width:960px; margin:14px 0 0; gap:14px!important }
-.options-desktop .option-picker { display:flex; flex-flow:row wrap; align-items:center; gap:10px; font-weight:650 }
-.options-desktop .option-picker select { width:min(100%,320px); min-height:38px }
+.options-desktop .option-storage { grid-column:1; grid-row:1; color:#596078; font-size:14px }
+.options-desktop .option-management-form {
+  min-width:0; width:100%; max-width:none; margin:10px 0 0;
+  padding-top:14px; border-top:1px solid #e3e7f1; gap:10px!important;
+}
+#app .options-desktop :is(.option-picker,.option-new label) {
+  display:grid; grid-template-columns:minmax(0,1fr); justify-content:start;
+  justify-items:stretch; align-items:start; text-align:left; gap:5px;
+  min-width:0; margin:0; padding:0; font-weight:650;
+}
+.options-desktop .option-picker { width:min(100%,360px) }
+.options-desktop .option-picker select { width:100%; min-height:38px }
 .options-desktop .option-group-card:not(.reminder-setting-card),
 .options-desktop .option-group-body,
 .options-desktop .option-edit-box { padding:0!important; border:0!important; box-shadow:none!important; background:white!important }
-.options-desktop .option-edit-head { padding:0 0 6px!important }
+.options-desktop .option-edit-head { padding:0!important }
 .options-desktop [data-option-editor] .option-edit-head h4 { display:none }
-.options-desktop .option-new.desktop-option-only { display:flex!important; gap:10px; align-items:flex-end; margin:0 0 16px }
-.options-desktop .option-new label { display:grid; gap:6px; flex:0 1 540px; font-weight:600 }
+#app .options-desktop .option-new.desktop-option-only {
+  display:grid!important; grid-template-columns:minmax(0,360px) max-content;
+  justify-content:start; align-items:end; gap:8px; margin:0 0 12px;
+}
 .options-desktop .option-new input { width:100%; min-height:38px }
 .options-desktop .option-new button { min-height:38px; white-space:nowrap }
 .options-desktop .option-list-heading.desktop-option-only,
-.options-desktop .option-line-row { display:grid!important; grid-template-columns:minmax(0,1fr) 48px 48px 54px!important; gap:6px!important; align-items:center; padding:6px 8px!important }
+.options-desktop .option-line-row { display:grid!important; grid-template-columns:minmax(0,1fr) 48px 48px 54px!important; gap:6px!important; align-items:center; padding:6px 0!important }
 .options-desktop .option-list-heading { background:#f2f4fb; color:#4e5971; font-size:14px; font-weight:650; border-radius:6px }
 .options-desktop .option-list-heading span:nth-child(2) { grid-column:span 2; text-align:center }
 .options-desktop .option-list-heading span:last-child { text-align:center }
@@ -452,4 +473,4 @@
 .options-desktop .schedule-template-list { grid-template-columns:1fr!important }
 .options-desktop .schedule-template-row { grid-template-columns:minmax(110px,1fr) minmax(0,2fr) 52px!important }
 .options-desktop .schedule-template-content-field,.options-desktop [data-template-content] { width:100%!important }
-.options-desktop .option-form-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid #e1e5f1; color:#596078; font-size:14px }
+.options-desktop .option-form-actions { padding-inline:0!important; display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid #e1e5f1; color:#596078; font-size:14px }
