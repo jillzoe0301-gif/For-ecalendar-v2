@@ -89,15 +89,20 @@ export function enhanceServiceEditor(form, mobile = false) {
   }
   const controls = {}
   for (const [key, title] of Object.entries({timing:'時間', settings:mobile ? '行程設定' : '行程模式、附加行程與服務設定', followup:'下次回診', notify:'通知對象'})) {
-    const trigger = button('', 'edit-disclosure edit-' + key)
-    const summary = el('span', 'edit-summary')
-    trigger.append(el('strong', '', title), summary)
-    trigger.setAttribute('aria-expanded', 'false')
     const nodes = groupNodes[key].filter(Boolean)
     nodes.forEach((node, index) => {
       if (!node.id) node.id = 'service-edit-' + key + '-' + index
       node.dataset.editGroup = key
     })
+    if (mobile && (key === 'settings' || key === 'notify')) {
+      const heading = el('h4', 'service-section-title edit-' + key, title)
+      form.querySelector('.modal-actions').before(heading)
+      continue
+    }
+    const trigger = button('', 'edit-disclosure edit-' + key)
+    const summary = el('span', 'edit-summary')
+    trigger.append(el('strong', '', title), summary)
+    trigger.setAttribute('aria-expanded', 'false')
     trigger.setAttribute('aria-controls', nodes.map(node => node.id).join(' '))
     const toggle = open => {
       trigger.setAttribute('aria-expanded', String(open))
@@ -115,13 +120,15 @@ export function enhanceServiceEditor(form, mobile = false) {
     const range = [clock('start'), clock('end')].filter(Boolean).join('–')
     controls.timing.textContent = [value('time_type'), value('time_type') !== '不指定' ? range : ''].filter(Boolean).join(' ')
     controls.timing.parentElement.hidden = Boolean(groupNodes.timing[0]?.closest('.hidden'))
-    const extra = selectedNames('.service-extra-check-list input:checked')
-    controls.settings.textContent = [value('repeat_mode'), ...extra].filter(Boolean).join('、')
+    if (!mobile) {
+      const extra = selectedNames('.service-extra-check-list input:checked')
+      controls.settings.textContent = [value('repeat_mode'), ...extra].filter(Boolean).join('、')
+      controls.notify.textContent = selectedNames('.pa-notification-group input[type=checkbox]:checked').join('、') || '未選擇'
+    }
     const medical = groupNodes.followup[0]
     controls.followup.parentElement.hidden = !medical || medical.classList.contains('hidden')
     const person = field('medical_next_staff')
     controls.followup.textContent = [value('medical_next_date'), value('medical_register_no'), person?.value && person.selectedOptions[0]?.textContent.split('｜')[0]].filter(Boolean).join(' · ') || '未安排'
-    controls.notify.textContent = selectedNames('.pa-notification-group input[type=checkbox]:checked').join('、') || '未選擇'
   }
   sync()
   form.addEventListener('change', () => queueMicrotask(sync))

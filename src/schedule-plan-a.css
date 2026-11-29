@@ -104,7 +104,7 @@
  body:not(.force-desktop-mode) .pa-modal #scheduleForm>div[data-section="service"]:not(:has(> :not(.hidden):not(.compact-special-hidden):not([hidden]))){display:none!important;padding:0!important;border:0!important;margin:0!important;min-height:0!important}
 }
 
-.mobile-category-picker {display:none}
+.mobile-category-picker, .service-section-title {display:none}
 @media (max-width:768px),(pointer:coarse) {
   body:not(.force-desktop-mode) .pa-modal :is(#scheduleForm,#editScheduleForm).mobile-service-form[data-current-category="服務行程"] {
     display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-content:start;
@@ -124,6 +124,9 @@
     & .edit-assignee-box>.field-hint {display:none}
     & .schedule-template-row {order:-12!important}
     & .conditional-service,.schedule-template-row,.form-section>:not(label), & >* {min-width:0;grid-column:1/-1}
+    & .service-section-title {display:block;margin:8px 0 0;padding:8px 0 0;border-top:1px solid #dce1ed;color:#263552;font-size:16px;font-weight:700;line-height:1.4}
+    & [data-edit-group=notify]>.field-title {display:none}
+    & [data-edit-group=settings] .field-title, & [data-edit-group=notify] .field-title {font-size:14px!important;font-weight:600!important;line-height:1.4!important}
     & .edit-settings {order:10!important}
     & [data-edit-group=settings] {order:11!important;grid-column:1/-1!important}
     & .edit-followup {order:12!important}
