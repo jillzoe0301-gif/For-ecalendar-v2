@@ -1726,24 +1726,12 @@ const legacyServiceReminderAliases = {
   '收送簽文件': '收/簽收文件'
 }
 const scheduleContentTemplates = [
-  { type: '面談', content: '面談對象：\n面談原因：\n處理內容：\n後續追蹤：' },
-  { type: '上線/教育訓練', content: '上線/教育訓練內容：\n參與人員：\n注意事項：' },
-  { type: '定期/開會', content: '會議主題：\n參與人員：\n會議重點：\n待辦事項：' },
-  { type: '駐廠', content: '駐廠地點：\n駐廠時間：\n駐廠內容：\n後續追蹤：' },
-  { type: '送工', content: '送工人員：\n雇主 / 地點：\n送工狀況：\n需追蹤事項：' },
-  { type: '銀行', content: '辦理項目：\n銀行名稱：\n辦理結果：\n需補件 / 追蹤：' },
-  { type: '醫療', content: '就醫原因：\n醫院 / 診所：\n診療結果：\n下次回診：' },
-  { type: '車禍處理', content: '事故狀況：\n處理進度：\n聯絡對象：\n後續追蹤：' },
-  { type: '結薪', content: '結薪對象：\n結薪期間：\n結薪狀況：\n備註：' },
-  { type: '收/簽收文件', content: '文件項目：\n收 / 簽收對象：\n處理結果：\n下次追蹤：' },
+  { type: '送工', content: "◆入境日：\n◆體檢日：\n◆體檢項目：\n◆體檢完成送：\n◆工廠：\n◆宿舍：\n◆工人：\n◆寢具：\n◆鑰匙：" },
   { type: '逃跑通知', content: '逃跑狀況：\n通知對象：\n處理進度：\n下次追蹤：' },
   { type: '轉出追蹤', content: '轉出原因：\n轉出進度：\n聯絡對象：\n下次追蹤：' },
   { type: '住變資訊提供', content: '住變地址：\n搬遷狀況：\n租約 / 文件：\n下次追蹤：' },
   { type: '驗證提醒', content: '驗證項目：\n預計驗證日：\n需準備文件：\n下次追蹤：' },
   { type: '返台提醒', content: '返台人員：\n返台日：\n返台班機：\n返台時間：\n需處理事項：' },
-  { type: '宿舍', content: '宿舍地點：\n處理事項：\n處理結果：\n後續追蹤：' },
-  { type: '其他', content: '辦理內容：\n處理結果：\n後續追蹤：' },
-  { type: '求才拍照', content: '求才對象：\n拍照地點：\n處理內容：\n備註：' },
   { type: '公務車保養', content: '公務車：\n保養日期：\n歸還日期：\n保養期間代步車：\n通知相關人員：\n備註：' }
 ]
 const todoItems = ['送件', '補件', '登記', '回覆', '追蹤', '繳費', '產文件', '用印申請']
@@ -13982,6 +13970,7 @@ function getManagedOptions() {
 function saveManagedOptions(value) {
   const nextOptions = normalizeSettingValue(value)
   nextOptions.__updatedAt = new Date().toISOString()
+  nextOptions.__deliveryTemplateRevision = deliveryTemplateRevision
   appSettings.managed_options = nextOptions
   localStorage.setItem(managedOptionsStorageKey, JSON.stringify(nextOptions))
   return saveAppSetting('managed_options', nextOptions)
@@ -14154,11 +14143,19 @@ function parseTemplateLines(value) {
     .filter(item => item.type)
 }
 
+const deliveryTemplateRevision = '2026-11-29-delivery'
+const retiredServiceTemplateTypes = new Set(["面談", "上線/教育訓練", "定期/開會", "駐廠", "銀行", "醫療", "車禍處理", "結薪", "收/簽收文件", "宿舍", "求才拍照", "其他"])
+function migrateDeliveryTemplates(options, list) {
+  if (options.__deliveryTemplateRevision === deliveryTemplateRevision) return list
+  const kept = list.filter(item => !retiredServiceTemplateTypes.has(normalizeServiceTypeOption(String(item?.type || '').trim()).replace(/\s+/g, '').replaceAll('／', '/')) && String(item?.type || '').trim() !== '送工')
+  return [scheduleContentTemplates.find(item => item.type === '送工'), ...kept]
+}
+
 function getManagedScheduleContentTemplates() {
   const options = getManagedOptions()
   const list = Array.isArray(options.scheduleContentTemplates) ? options.scheduleContentTemplates : scheduleContentTemplates
   const seen = new Set()
-  return (list || [])
+  return migrateDeliveryTemplates(options, list || [])
     .map(item => ({
       type: normalizeServiceTypeOption(String(item?.type || '').trim()),
       content: String(item?.content || '').trim()
@@ -14201,10 +14198,19 @@ function applyScheduleTypeTemplateToForm(form, force = false) {
 
   const scheduleType = getCurrentFormScheduleType(form)
   const template = getScheduleTypeTemplate(scheduleType)
-  if (!template) return false
+  const previousAutoTemplate = description.dataset.autoScheduleTemplate
+  if (!template) {
+    if (previousAutoTemplate && description.value === previousAutoTemplate) {
+      description.value = ''
+      description.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    delete description.dataset.autoScheduleTemplate
+    return false
+  }
 
-  if (!force && description.value.trim()) return true
+  if (!force && description.value.trim() && description.value !== previousAutoTemplate) return true
   description.value = template
+  description.dataset.autoScheduleTemplate = template
   description.dispatchEvent(new Event('input', { bubbles: true }))
   return true
 }
@@ -14878,6 +14884,12 @@ function getScheduleColorInlineStyle(row) {
     return `background:${backgroundColor};border:4px solid ${accentColor};--schedule-accent:${accentColor};--schedule-tag-bg:#FFF0A6;--schedule-tag-text:#7A5A00;`
   }
   const colorKey = getScheduleColorKey(row)
+  if (String(row?.category || '').trim() === '服務行程' &&
+      [row.schedule_type, row.sub_type].some(type => String(type || '').trim() === '送工') &&
+      shouldUseSimpleServiceGeneralCard(row) &&
+      colorKey !== '延期處理') {
+    return 'background:#DFEDFC;border:4px solid #DFEDFC;border-left-color:#4B7DDB;--schedule-accent:#4B7DDB;--schedule-tag-bg:#DFEDFC;--schedule-tag-text:#274E93;'
+  }
   return getScheduleColorInlineStyleByKey(colorKey, row)
 }
 
@@ -27407,7 +27419,7 @@ function applyServiceFieldVisibilityRefinements(form, activeType = '') {
   const normalized = getServiceFormActiveType(form, activeType)
   const hideExtra = shouldHideServiceExtraFieldsForType(normalized)
   const hideAddress = shouldHideServiceAddressForType(normalized) || isCompactSpecialScheduleType(normalized)
-  const hideMeterTemplate = normalized === '電表提醒'
+  const hideMeterTemplate = normalized === '電表提醒' || !getScheduleTypeTemplate(normalized)
 
   const recordBox = form.querySelector('.service-record-box')
   const submittedDateLabel = form.querySelector('input[name="service_record_submitted_date"]')?.closest('label')
@@ -27610,7 +27622,11 @@ function applyCreateCompactSpecialFields() {
   applyServiceFieldVisibilityRefinements(form, activeType)
 
   const applyScheduleTypeContentBtn = form.querySelector('#applyScheduleTypeContentBtn')
-  if (applyScheduleTypeContentBtn) applyScheduleTypeContentBtn.classList.toggle('hidden', activeType === '電表提醒')
+  if (applyScheduleTypeContentBtn) {
+    const hideTemplate = !isServiceCategory || activeType === '電表提醒' || !getScheduleTypeTemplate(activeType)
+    applyScheduleTypeContentBtn.classList.toggle('hidden', hideTemplate)
+    applyScheduleTypeContentBtn.closest('.schedule-template-row')?.classList.toggle('hidden', hideTemplate)
+  }
 
   if (activeType === '電表提醒') {
     const locationName = form.querySelector('[name="location_name"]')
