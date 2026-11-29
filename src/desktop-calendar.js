@@ -13,6 +13,15 @@ const department = input => {
   const label=input.closest('label')
   return label?.dataset.choiceDepartment || label?.querySelector('small')?.textContent.trim() || (label?.querySelector('span')?.textContent||'').split('｜')[1]?.trim() || ''
 }
+// Presentation-only categories; managed location records and addresses are not changed.
+const locationGroup = text => {
+  if(/移民署|移民服務站/.test(text))return '移民署'
+  if(/就業|職訓|勞動力發展署/.test(text))return '就業中心'
+  if(/勞動部|勞保局|勞工局|勞動局|勞工處|勞政/.test(text))return '勞政機關'
+  if(/辦事處|代表處|印辦|菲辦|越辦|泰辦|越南換護照|印尼換護照|菲律賓換護照|泰國換護照/.test(text))return '駐台辦事處'
+  return '其他地點'
+}
+const locationGroups = ['', '駐台辦事處', '移民署', '就業中心', '勞政機關', '其他地點']
 let activeClose
 function popup(anchor, host, title, build, compact=false) {
   activeClose?.()
@@ -125,7 +134,7 @@ export function enhanceDesktopCreate(modal, staffDepartment=()=> ''){
       const sync=()=>{b.textContent=select.selectedOptions[0]?.textContent.trim()||'請選擇';b.disabled=select.disabled}
       syncs.push(sync)
       b.onclick=e=>{e.preventDefault();popup(b,modal,select.closest('label')?.firstChild?.textContent.trim()||'選擇項目',(panel,dismiss)=>{
-        const list=el('div','dc-options');const draw=q=>{list.replaceChildren();const groups=new Map();for(const o of [...select.options]){const text=o.textContent.trim(),label=isStaff?text.split('｜')[0]:text;if(!label.toLowerCase().includes(q))continue;const dept=isStaff&&o.value?(text.split('｜')[1]?.trim()||staffDepartment(o.value)||'其他人員'):'';if(!groups.has(dept))groups.set(dept,[]);groups.get(dept).push([o,label])}for(const [dept,opts] of groups){if(dept)list.append(el('div','dc-option-heading',dept));for(const [o,label] of opts){const item=button(label,'dc-option');item.disabled=o.disabled;item.setAttribute('aria-pressed',String(o.value===select.value));item.onclick=()=>{select.value=o.value;change(select);dismiss()};list.append(item)}}};search(panel,isStaff?'搜尋姓名':isFieldLocation?'搜尋地點':'搜尋選項',draw);panel.append(list);draw('')
+        const list=el('div','dc-options');const draw=q=>{list.replaceChildren();const groups=new Map();for(const o of [...select.options]){const text=o.textContent.trim(),label=isStaff?text.split('｜')[0]:text;if(!label.toLowerCase().includes(q))continue;const dept=isFieldLocation&&o.value?locationGroup(text):isStaff&&o.value?(text.split('｜')[1]?.trim()||staffDepartment(o.value)||'其他人員'):'';if(!groups.has(dept))groups.set(dept,[]);groups.get(dept).push([o,label])}for(const [dept,opts] of (isFieldLocation?locationGroups.filter(g=>groups.has(g)).map(g=>[g,groups.get(g)]):groups)){if(dept)list.append(el('div','dc-option-heading',dept));for(const [o,label] of opts){const item=button(label,'dc-option');item.disabled=o.disabled;item.setAttribute('aria-pressed',String(o.value===select.value));item.onclick=()=>{select.value=o.value;change(select);dismiss()};list.append(item)}}};if(isFieldLocation)panel.classList.add('dc-location-popup');search(panel,isStaff?'搜尋姓名':isFieldLocation?'搜尋地點名稱':'搜尋選項',draw);panel.append(list);draw('')
       },isStaff)}
     }
   }
