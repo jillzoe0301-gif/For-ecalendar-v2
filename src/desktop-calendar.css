@@ -664,3 +664,47 @@
 }
 .field-result-info > div { white-space: pre-line; }
 .field-result-followup { color: #626c7d; }
+
+/* The desktop service editor keeps the inputs in their original conditional blocks. */
+.edit-disclosure {display:none}
+@media (min-width:769px) and (pointer:fine) {
+  #editScheduleForm.dc-choices[data-current-category="服務行程"] {
+    & :is(#editServiceBlock,#editServiceLocationBlock,.edit-schedule-mode-box,.edit-schedule-mode-box > .inner-grid):not(.hidden):not(.compact-special-hidden) {display:contents!important}
+    & .edit-schedule-mode-box > .group-title {display:none}
+    & > label:has(#editCategorySelect) {order:-2!important}
+    & label:has(select[name=schedule_type]) {order:-1!important}
+    & label:has(input[name=customer_name]) {order:1!important;grid-column:1/-1!important}
+    & label:has(input[name=start_date]) {order:2!important;grid-column:1!important}
+    & .edit-timing {order:3!important;grid-column:2!important}
+    & [data-edit-group=timing] {order:4!important;grid-column:1/-1}
+    & .edit-assignee-box {order:5!important;grid-column:1/-1}
+    & .edit-common-description-field {order:6!important}
+    & .edit-settings {order:10!important}
+    & [data-edit-group=settings] {order:11!important}
+    & .edit-followup {order:12!important}
+    & [data-edit-group=followup] {order:13!important}
+    & .edit-notify {order:14!important}
+    & [data-edit-group=notify] {order:15!important}
+    & .edit-disclosure:not([hidden]) {display:flex!important;align-items:center;gap:8px;grid-column:1/-1;min-width:0;background:white;color:#394665;border:0;border-top:1px solid #dfe4ee;border-radius:0;text-align:left;padding:10px 2px}
+    & .edit-disclosure::before {content:'▸';color:#7582a1}
+    & .edit-disclosure[aria-expanded=true]::before {content:'▾'}
+    & .edit-summary {margin-left:auto;color:#657089;font-weight:500;overflow-wrap:anywhere}
+    & .edit-disclosure.edit-timing {position:relative;align-self:end;border:1px solid #d3dbed;border-radius:7px;padding:8px;grid-column:2}
+    & .edit-folded, & .edit-disclosure[hidden] {display:none!important}
+  }
+  #meetingRoomForm:has(.room-title-first) .room-title-first {grid-column:1;order:-2}
+  #meetingRoomForm:has(.room-title-first) > label:has([name=room]) {grid-column:2;order:-1}
+  #meetingRoomForm:has(.room-title-first) .schedule-mode-box {padding:0!important;background:transparent!important;border:0!important}
+  #meetingRoomForm:has(.room-title-first) .schedule-mode-box > .group-title {display:none}
+  #meetingRoomForm:has(.room-title-first) .inner-grid > label:has(:is([name=repeat_mode],[name=start_date])) {grid-column:1/-1!important}
+}
+.record-view-tabs{display:flex;gap:18px;border-bottom:1px solid #dfe4ee;margin:8px 0 12px}
+.record-view-tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:white;color:#46516b;padding:9px 5px;font-weight:700}
+.record-view-tabs button[aria-pressed=true]{color:#4c5fce;border-bottom-color:#5569e8}
+.content-card:has(.record-view-tabs) [hidden],.page-toolbar[data-record-view=pending] :is(#resetServiceRecordFilterBtn,#exportCsvBtn){display:none!important}
+.content-card:has(.record-view-tabs) .my-record-pending-heading{justify-content:flex-start;gap:8px}
+.content-card:has(.record-view-tabs) :is(.my-record-pending-row,.record-row-head){display:grid!important;grid-template-columns:105px minmax(0,1fr) 85px 60px;align-items:center;gap:10px;padding:9px 6px}
+.content-card:has(.record-view-tabs) .my-record-item-info{display:contents}
+.record-row-head{font-size:12px;color:#596782;border-bottom:1px solid #dfe4ee}
+.record-history .service-record-filter{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:end;gap:10px}
+.record-history .service-record-filter > *{grid-column:auto!important;width:100%;min-width:0}

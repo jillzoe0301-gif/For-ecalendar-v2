@@ -79,6 +79,59 @@ function multi(anchor,host,source,title,{overview=false,group=false,extra=false,
     }
   },group)
 }
+function enhanceServiceEditor(form) {
+  const field = name => form.elements.namedItem(name)
+  const groupNodes = {
+    timing: [form.querySelector('.edit-time-type-field'), form.querySelector('#editTimeRangeBlock')],
+    settings: [...form.querySelectorAll('.edit-status-field, .edit-note-field, #editServiceBlock > label:not(:has([name=schedule_type])), .extra-schedule-box, .service-record-box, .service-general-address-field, .edit-schedule-mode-box .inner-grid > :not(:has([name=start_date]))')],
+    followup: [form.querySelector('.medical-followup-inline-box')],
+    notify: [form.querySelector('.pa-notification-group')]
+  }
+  const controls = {}
+  for (const [key, title] of Object.entries({timing:'時間', settings:'行程模式、附加行程與服務設定', followup:'下次回診', notify:'通知對象'})) {
+    const trigger = button('', 'edit-disclosure edit-' + key)
+    const summary = el('span', 'edit-summary')
+    trigger.append(el('strong', '', title), summary)
+    trigger.setAttribute('aria-expanded', 'false')
+    const nodes = groupNodes[key].filter(Boolean)
+    nodes.forEach((node, index) => {
+      if (!node.id) node.id = 'service-edit-' + key + '-' + index
+      node.dataset.editGroup = key
+    })
+    trigger.setAttribute('aria-controls', nodes.map(node => node.id).join(' '))
+    const toggle = open => {
+      trigger.setAttribute('aria-expanded', String(open))
+      nodes.forEach(node => node.classList.toggle('edit-folded', !open))
+    }
+    trigger.onclick = () => toggle(trigger.getAttribute('aria-expanded') !== 'true')
+    toggle(false)
+    form.querySelector('.modal-actions').before(trigger)
+    controls[key] = summary
+  }
+  const selectedNames = selector => [...form.querySelectorAll(selector)].map(input => name(input)).filter(Boolean)
+  function sync() {
+    const value = key => field(key)?.value || ''
+    const clock = prefix => value(prefix + '_hour') ? value(prefix + '_hour') + ':' + value(prefix + '_minute').padStart(2,'0') : ''
+    const range = [clock('start'), clock('end')].filter(Boolean).join('–')
+    controls.timing.textContent = [value('time_type'), value('time_type') !== '不指定' ? range : ''].filter(Boolean).join(' ')
+    controls.timing.parentElement.hidden = form.querySelector('.edit-time-type-field').classList.contains('hidden')
+    const extra = selectedNames('.service-extra-check-list input:checked')
+    controls.settings.textContent = [value('repeat_mode'), ...extra].filter(Boolean).join('、')
+    const medical = groupNodes.followup[0]
+    controls.followup.parentElement.hidden = !medical || medical.classList.contains('hidden')
+    const person = field('medical_next_staff')
+    controls.followup.textContent = [value('medical_next_date'), value('medical_register_no'), person?.value && person.selectedOptions[0]?.textContent.split('｜')[0]].filter(Boolean).join(' · ') || '未安排'
+    controls.notify.textContent = selectedNames('.pa-notification-group input[type=checkbox]:checked').join('、') || '未選擇'
+  }
+  sync()
+  form.addEventListener('change', () => queueMicrotask(sync))
+  form.addEventListener('input', sync)
+  form.addEventListener('invalid', event => {
+    const group = event.target.closest('.edit-folded')?.dataset.editGroup
+    if (group && form.dataset.currentCategory === '服務行程') controls[group].parentElement.click()
+  }, true)
+}
+
 export function enhanceDesktopCreate(modal, staffDepartment=()=> ''){
   const form=modal.querySelector('form');if(!form||!desktop()||form.dataset.dcReady)return
   form.dataset.dcReady='1';form.classList.add('dc-choices')
@@ -163,6 +216,7 @@ export function enhanceDesktopCreate(modal, staffDepartment=()=> ''){
       label.closest('.inline-check-list')?.classList.add('dc-quick-list')
     }
   }
+  if (form.id === 'editScheduleForm') enhanceServiceEditor(form)
   const sync=()=>syncs.forEach(fn=>fn())
   form.addEventListener('change',()=>queueMicrotask(sync));sync()
   modal.addEventListener('click',e=>{if(e.target.closest('#closeModalBtn,#cancelModalBtn'))activeClose?.()})
