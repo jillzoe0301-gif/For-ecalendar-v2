@@ -5235,6 +5235,23 @@ function getNoteValue(row, label) {
   return found ? found.slice(label.length + 1) : ''
 }
 
+// Older staff selectors stored their whole "name｜department" label inside a pipe-delimited note.
+function stripLegacyStaffDepartmentSuffixes(noteText = '') {
+  const parts = String(noteText || '').split('｜')
+  const kept = []
+  let staffDepartments = new Set()
+  for (const part of parts) {
+    const token = part.trim()
+    if (staffDepartments.has(token)) continue
+    kept.push(part)
+    const match = /^(?:下次執行人|下次執行者|通知主管|通知相關人員|代理人)：(.+)$/.exec(token)
+    staffDepartments = new Set(match
+      ? staffList.filter(person => person.name === match[1].trim()).map(person => person.department_name?.trim()).filter(Boolean)
+      : [])
+  }
+  return kept.join('｜')
+}
+
 function removeNoteLabels(noteText, labels) {
   const items = String(noteText || '').split('｜').map(item => item.trim()).filter(Boolean)
   return items.filter(item => !labels.some(label => item.startsWith(label + '：'))).join('｜')
@@ -26447,7 +26464,7 @@ function renderScheduleMobileDetail(row, values) {
     const medicalNo = getMedicalRegisterNoDisplay(row)
     add('回診時間', medicalTime)
     add('掛號號碼', medicalNo)
-    add('下次執行人員', note('下次執行人'))
+    add('下次執行人員', note('下次執行人','下次執行者'))
     if (row.category === '服務行程') add('證件', note('證件'))
     if (medicalNo) note('掛號號碼')
     if (medicalTime) note('回診時間','下次回診')
@@ -26506,7 +26523,11 @@ function renderScheduleMobileDetail(row, values) {
   const namedNotifications = notifications.map(([label,value]) => line(label, value)).join('')
   addSection('通知對象', namedNotifications || line('通知人員', people.notificationText))
   // Retain unrecognised and historical note data; do not repeat fields already presented.
-  const remainingNotes = String(row.sub_type_note || '').split('｜').map(text => text.trim()).filter(text => clean(text) && ![...shownNotes].some(label => text.startsWith(label + '：'))).join('\n')
+  const remainingParts = stripLegacyStaffDepartmentSuffixes(row.sub_type_note).split('｜')
+    .map(text => text.trim()).filter(text => clean(text) && ![...shownNotes].some(label => text.startsWith(label + '：')))
+  // Detached department fragments can also be historical free text. Collapse repeats only in the detail view.
+  const departments = new Set([row.department_name, ...getManagedUserDepartmentOptions(), ...staffList.map(person => person.department_name)])
+  const remainingNotes = remainingParts.filter((text, index) => text !== remainingParts[index - 1] || !departments.has(text)).join('\n')
   const other = line('類別', cat) + line('建立者', creator) +
     (card.showCreator ? line('指派者', distinct(card.creatorText, creator)) : '') +
     (!maintenance ? line('公務車', row.car_no) : '') +
@@ -31144,19 +31165,14 @@ function getCompactTime(form, prefix) {
   return `${type} ${hour}:${minute}`
 }
 
-function getSelectedProxyName() {
-  const proxySelect = document.querySelector('#proxyStaffSelect')
-  if (!proxySelect || !proxySelect.value) return ''
-  const option = proxySelect.options[proxySelect.selectedIndex]
-  return option ? option.textContent : ''
+function selectedStaffName(select) {
+  if (!select?.value) return ''
+  return getStaffNameById(select.value) || select.selectedOptions[0]?.textContent.split('｜')[0].trim() || ''
 }
 
 function getStaffNameFromSelect(name) {
   const select = document.querySelector(`select[name="${name}"]`)
-  if (select && select.value) {
-    const option = select.options[select.selectedIndex]
-    return option ? option.textContent : ''
-  }
+  if (select?.value) return selectedStaffName(select)
 
   const checkedInputs = Array.from(document.querySelectorAll(`input[name="${name}"][type="checkbox"]:checked`))
   if (checkedInputs.length) {
@@ -31198,7 +31214,8 @@ function buildServiceExtraNotes(form, scheduleType) {
 
   if (scheduleType === '醫療') {
     if (form.get('medical_next_date')) notes.push(`下次回診：${form.get('medical_next_date')} ${getCompactTime(form, 'medical_next')}`)
-    if (getStaffNameFromSelect('medical_next_staff')) notes.push(`下次執行人：${getStaffNameFromSelect('medical_next_staff')}`)
+    const nextStaffName = getStaffNameFromSelect('medical_next_staff')
+    if (nextStaffName) notes.push(`下次執行人：${nextStaffName}`)
     if (form.get('medical_register_no')) notes.push(`掛號號碼：${form.get('medical_register_no')}`)
   }
 
@@ -31253,7 +31270,7 @@ function parseMedicalFollowupInfo(row = {}) {
   if (String(rawNext).includes('下午')) timeType = '下午'
   if (String(rawNext).includes('指定時間')) timeType = '指定時間'
 
-  const staffName = getNoteValue(row, '下次執行人') || getFieldNoteValue(row, '下次執行人') || ''
+  const staffName = getNoteValue(row, '下次執行人') || getNoteValue(row, '下次執行者') || ''
   const staff = staffList.find(item => item.name === staffName)
 
   return {
@@ -31788,7 +31805,7 @@ function getReturnTaiwanCascadeCancelTargets(sourceRow = {}) {
 function cleanServiceExtraNotes(noteText = '', scheduleType = '') {
   const normalizedType = normalizeServiceTypeOption(scheduleType)
   const removeLabelsByType = {
-    '醫療': ['下次回診', '下次執行人', '掛號號碼'],
+    '醫療': ['下次回診', '下次執行人', '下次執行者', '掛號號碼'],
     '返台提醒': ['返台日', '抵台日', '返台班機', '抵台班機', '班機', '班機資訊', '返台班機時間', '返台時間', '抵台時間'],
     '轉出追蹤': ['聘僱聘僱終止日', '聘僱終止日', '轉出到期日'],
     '逃跑通知': ['逃跑第一天', '逃跑第二天', '逃跑第三天'],
@@ -32338,7 +32355,7 @@ function openMedicalFollowModal(scheduleId) {
   const staffSelect = document.querySelector('#medicalNextStaffSelect')
   if (currentStaffText) {
     Array.from(staffSelect.options).forEach((option, index) => {
-      if (option.textContent === currentStaffText) staffSelect.selectedIndex = index
+      if (option.value && option.textContent.split('｜')[0].trim() === currentStaffText) staffSelect.selectedIndex = index
     })
   }
 
@@ -32350,7 +32367,7 @@ function openMedicalFollowModal(scheduleId) {
     const hour = document.querySelector('#medicalNextHour').value
     const minute = document.querySelector('#medicalNextMinute').value
     const staffId = staffSelect.value
-    const staffText = staffSelect.value ? staffSelect.options[staffSelect.selectedIndex].textContent : ''
+    const staffText = selectedStaffName(staffSelect)
     const registerNo = document.querySelector('#medicalRegisterNoInput').value.trim()
 
     if (!dateValue) {
@@ -32363,11 +32380,11 @@ function openMedicalFollowModal(scheduleId) {
       return
     }
 
-    const cleanNote = removeNoteLabels(row.sub_type_note, ['下次回診', '下次執行者', '掛號號碼'])
+    const cleanNote = removeNoteLabels(stripLegacyStaffDepartmentSuffixes(row.sub_type_note), ['下次回診', '下次執行人', '下次執行者', '掛號號碼'])
     const newParts = []
     if (cleanNote) newParts.push(cleanNote)
     if (dateValue) newParts.push(`下次回診：${dateValue} ${timeType === '不指定' ? '不指定' : timeType + ' ' + hour + ':' + minute}`)
-    if (staffText) newParts.push(`下次執行者：${staffText}`)
+    if (staffText) newParts.push(`下次執行人：${staffText}`)
     if (registerNo) newParts.push(`掛號號碼：${registerNo}`)
 
     const nextStartTime = timeType === '不指定' ? null : `${hour}:${minute}:00`
@@ -32790,7 +32807,7 @@ function openEditScheduleModal(scheduleId, occurrenceDate = '') {
 
         <label class="span-2 edit-note-field">
           備註 / 提醒 / 證件
-          <input name="sub_type_note" value="${escapeHtml(row.sub_type_note || '')}">
+          <input name="sub_type_note" value="${escapeHtml(stripLegacyStaffDepartmentSuffixes(row.sub_type_note))}">
         </label>
 
         <div class="span-2 department-assignee-box hidden" id="editMeetingDepartmentAssigneeBlock">
@@ -33512,7 +33529,8 @@ async function saveSchedule(event, modal) {
     subType = scheduleType
     const selectedDepartments = form.getAll('executor_departments').filter(Boolean)
     if (selectedDepartments.length) subTypeNoteParts.push(`指派部門：${selectedDepartments.join('、')}`)
-    if (getSelectedProxyName()) subTypeNoteParts.push(`代理人：${getSelectedProxyName()}`)
+    const proxyName = getStaffNameFromSelect('proxy_staff_id')
+    if (proxyName) subTypeNoteParts.push(`代理人：${proxyName}`)
   }
 
   if (category === '證件交付') {
