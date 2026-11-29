@@ -477,3 +477,30 @@
 .options-desktop .schedule-template-row { grid-template-columns:minmax(110px,1fr) minmax(0,2fr) 52px!important }
 .options-desktop .schedule-template-content-field,.options-desktop [data-template-content] { width:100%!important }
 .options-desktop .option-form-actions { padding-inline:0!important; display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid #e1e5f1; color:#596078; font-size:14px }
+
+#app .options-desktop:has(.option-workspace) { display:block }
+.options-desktop .option-workspace {display:grid;grid-template-columns:minmax(0,1.7fr) minmax(235px,1fr);gap:16px;align-items:start}
+.options-desktop .option-editor-panel,.options-desktop .option-system {min-width:0;padding:16px;border:1px solid #dce3f2;border-radius:12px;background:#fff}
+.options-desktop .option-editor-panel {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.options-desktop .option-editor-panel > :is(form,.notice) {grid-column:1/-1}
+.options-desktop .option-editor-panel > h3,.options-desktop .option-system h3 {margin:0;font-size:18px}
+#app .options-desktop .option-editor-panel .option-storage {display:none!important}
+#app .options-desktop .option-picker {width:100%;gap:8px;padding-bottom:12px;border-bottom:1px solid #e0e5f1}
+.option-picker [role=group] {display:grid;grid-template-columns:4.4em minmax(0,1fr);align-items:baseline;gap:6px}
+.option-picker [role=group] > div,.option-exports {display:flex;flex-wrap:wrap;gap:5px}
+.options-desktop .option-picker button {width:auto;min-height:32px;padding:4px 9px;border:1px solid #d4dcf2;border-radius:7px;background:#fff;color:#364569;font:inherit;font-size:14px;cursor:pointer}
+.options-desktop .option-picker button[aria-pressed=true] {background:#edf0ff;border-color:#7988e5;color:#394bb4}
+.options-desktop .option-picker [aria-label=分類] button[aria-pressed=true] {background:#505fc9;color:#fff;border-color:#505fc9}
+.option-system dl {margin:10px 0}
+.option-system dl > div {display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #e6eaf4}
+.option-system dt,.option-system dd {margin:0;font-size:14px}
+.option-system dd {font-weight:650;text-align:right}
+.option-system summary {padding:8px 0;color:#45568a;font-weight:650;cursor:pointer}
+.option-system p {margin:6px 0 10px;overflow-wrap:anywhere;font-size:14px}
+.options-desktop .option-exports button {width:auto}
+.content-card:not(.options-desktop) .option-workspace :is(.option-system,.option-editor-panel > h3) {display:none}
+@media (min-width:769px) and (max-width:1040px) {
+  .options-desktop .option-workspace {grid-template-columns:minmax(0,1.6fr) minmax(194px,1fr);gap:8px}
+  .options-desktop .option-editor-panel,.options-desktop .option-system {padding:10px}
+  .option-picker [role=group] {grid-template-columns:minmax(0,1fr)}
+}

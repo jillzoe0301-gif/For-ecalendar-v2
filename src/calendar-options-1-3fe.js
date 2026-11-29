@@ -475,36 +475,78 @@ function updateDesktopOptions(form, desktop) {
   buttons.append(menu);
  }
  if (form.querySelector('.option-picker')) return;
- const label = document.createElement('label');
- label.className = 'option-picker';
- label.textContent = '要管理哪一種選項？';
- const picker = document.createElement('select');
+ const groups = [
+  ['人員與帳號', ['userManageDepartments', 'userManagePositions']],
+  ['行程與服務', ['scheduleCategoryOptions', 'scheduleSubtypeOptionDefaults', 'serviceScheduleTypes', 'scheduleContentTemplates', 'todoItems', 'scheduleStatusOptionDefaults', 'serviceDocumentOptions', 'deliveryDocumentItems', 'serviceRecordStatusOptions']],
+  ['外務', ['fieldTypeOptions', 'fieldPurposeOptions', 'fieldSpecialReminderOptions', 'fieldLocationOptions']],
+  ['通知與提醒', ['serviceReminderTypes', 'administrativeReminderItems', 'administrativeTaskTypeOptions', 'notifyTargetOptionDefaults', 'notificationTypeOptions', 'reminderDisplayOptionDefaults', 'housingInfoReminderOptions', 'reminderDaySettings']],
+  ['活動與會議', ['meetingRoomOptions', 'companyActivityTypeOptions', 'departmentActivityTypeOptions', 'leaveMeetingTypes']],
+  ['車輛與其他', ['carOptions', 'vehicleRelatedOptionDefaults', 'areaOptionDefaults', 'incidentTypeOptions', 'incidentUrgencyOptions']]
+ ];
+ const shortNames = {
+  userManageDepartments:'部門', userManagePositions:'職務', serviceScheduleTypes:'服務行程類型',
+  notifyTargetOptionDefaults:'通知對象', fieldSpecialReminderOptions:'特殊提醒', fieldLocationOptions:'地點與地址'
+ };
  const panes = new Map();
- for (const section of form.querySelectorAll('.option-group-card')) {
-  const title = section.querySelector('h4').textContent;
-  const group = document.createElement('optgroup');
-  group.label = title;
-  const boxes = section.matches('.reminder-setting-card') ? [section] : section.querySelectorAll('.option-edit-box');
-  for (const box of boxes) {
-   const key = box.dataset.optionEditor || (box.hasAttribute('data-template-editor') ? 'scheduleContentTemplates' : 'reminderDaySettings');
-   panes.set(key, box);
-   group.append(new Option(box.querySelector('h4').textContent, key));
-  }
-  picker.append(group);
+ for (const box of form.querySelectorAll('.option-edit-box,.reminder-setting-card')) {
+  const key = box.dataset.optionEditor || (box.hasAttribute('data-template-editor') ? 'scheduleContentTemplates' : 'reminderDaySettings');
+  panes.set(key, box);
  }
- function selectPane() {
-  desktopOptionKey = picker.value;
-  const active = panes.get(desktopOptionKey);
+ const other = groups[groups.length - 1][1];
+ const categorized = new Set(groups.flatMap(([, keys]) => keys));
+ for (const key of panes.keys()) if (!categorized.has(key)) other.push(key);
+
+ const picker = document.createElement('div');
+ picker.className = 'option-picker';
+ function buttonRow(title) {
+  const row = document.createElement('div');
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', title);
+  const heading = document.createElement('strong');
+  heading.textContent = title;
+  const choices = document.createElement('div');
+  row.append(heading, choices);
+  picker.append(row);
+  return choices;
+ }
+ const categories = buttonRow('分類');
+ const items = buttonRow('管理項目');
+ function choice(parent, text, key, handler) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = text;
+  button.dataset.choice = key;
+  button.addEventListener('click', handler);
+  parent.append(button);
+ }
+ function markActive(parent, key) {
+  for (const btn of parent.children) btn.setAttribute('aria-pressed', String(btn.dataset.choice === key));
+ }
+ function selectItem(key) {
+  desktopOptionKey = key;
+  const active = panes.get(key);
+  markActive(items, key);
   for (const box of panes.values()) box.classList.toggle('for-e-option-hidden', box !== active);
   for (const section of form.querySelectorAll('.option-group-card')) {
    section.classList.toggle('for-e-option-hidden', !section.contains(active));
   }
  }
- label.append(picker);
- form.prepend(label);
- picker.value = panes.has(desktopOptionKey) ? desktopOptionKey : picker.options[0].value;
- picker.addEventListener('change', selectPane);
- selectPane();
+ function selectGroup(name, keys, key) {
+  markActive(categories, name);
+  items.replaceChildren();
+  for (const id of keys.filter(id => panes.has(id))) {
+   choice(items, shortNames[id] || panes.get(id).querySelector('h4').textContent, id, () => selectItem(id));
+  }
+  selectItem(key);
+ }
+ for (const [name, keys] of groups) {
+  const first = keys.find(id => panes.has(id));
+  if (first) choice(categories, name, name, () => selectGroup(name, keys, first));
+ }
+ const initial = panes.has(desktopOptionKey) ? desktopOptionKey : panes.keys().next().value;
+ const [name, keys] = groups.find(([, ids]) => ids.includes(initial));
+ form.prepend(picker);
+ selectGroup(name, keys, initial);
 }
 
 let selected='';

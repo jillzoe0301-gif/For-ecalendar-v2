@@ -5623,7 +5623,7 @@ let backgroundDataLoadTimer = null
 let commonSchedulePrefetchTimer = null
 
 function shouldRenderAfterBackgroundDataLoadForPage(pageKey = currentPage) {
-  return ['users', 'audit', 'health'].includes(pageKey)
+  return ['users', 'audit', 'health'].includes(pageKey) || (pageKey === 'options' && !isMobileCalendarLayout())
 }
 
 function shouldRenderAfterBackgroundDataLoad() {
@@ -7280,6 +7280,8 @@ function renderApp() {
   const isMobileViewport = !forceDesktopView && window.matchMedia('(max-width: 768px)').matches
   if (!visiblePages.some(page => page.key === currentPage)) currentPage = 'personalSchedule'
   if (isMobileViewport && visiblePages.some(page => page.key === currentPage && page.mobile === false)) currentPage = 'personalSchedule'
+  const combinedSettings = !isMobileCalendarLayout() && visiblePages.some(page => page.key === 'options')
+  const desktopPages = visiblePages.filter(page => page.key !== 'health' || !combinedSettings)
   const mobilePages = visiblePages.filter(page => page.mobile && page.key !== 'users')
   const isCalendarPage = ['scheduleOverview', 'fieldSchedule', 'meetingRoom', 'assignedTracking', 'search', 'recordSubmit'].includes(currentPage)
   const mobileListPageClass = currentPage === 'assignedTracking' ? 'mobile-assigned-page' : currentPage === 'search' ? 'mobile-search-page' : currentPage === 'recordSubmit' ? 'mobile-record-page' : ''
@@ -7293,7 +7295,7 @@ function renderApp() {
         </div>
 
         <nav class="desktop-menu">
-          ${visiblePages.map(page => `
+          ${desktopPages.map(page => `
             <button class="menu-btn ${page.key === currentPage ? 'active' : ''}" data-page="${page.key}">
               <span class="menu-icon" aria-hidden="true">${renderPageIcon(page.key)}</span>
               <span class="menu-label">${getPageDisplayLabel(page, currentProfile.role)}</span>
@@ -8333,7 +8335,15 @@ function renderApp() {
   }
 
   document.querySelectorAll('[data-backup-export]').forEach(btn => {
-    btn.addEventListener('click', () => exportLaunchBackup(btn.dataset.backupExport))
+    btn.addEventListener('click', () => {
+      exportLaunchBackup(btn.dataset.backupExport)
+      if (!isMobileCalendarLayout()) {
+        const stamp = formatDateTime(new Date().toISOString()) + ' 已發起下載'
+        try { localStorage.setItem(localBackupKey(), stamp) } catch { /* Storage may be unavailable. */ }
+        const label = document.querySelector('[data-last-backup]')
+        if (label) label.textContent = stamp
+      }
+    })
   })
 
   document.querySelectorAll('[data-role-test-complete]').forEach(btn => {
@@ -14470,6 +14480,34 @@ function initOptionLineEditors(root = document) {
   })
 }
 
+function localBackupKey() {
+  return 'for-e-last-backup-request:' + currentProfile.staff_id
+}
+
+function renderOptionsSystemPanel() {
+  const rows = getHealthRows()
+  const issues = rows.filter(row => row.status !== 'ok')
+  const lastExport = readLocalBackupRequest()
+  return `<aside class="option-system" aria-label="系統狀況與備份">
+    <h3>系統狀況與備份</h3>
+    <dl><div><dt>系統檢查</dt><dd>${issues.some(row => row.status === 'bad') ? '需處理' : issues.length ? '有項目需留意' : '正常'}</dd></div>
+      <div><dt>共用設定</dt><dd>${appSettingsError ? '使用本機暫存' : '已連線'}</dd></div>
+      <div><dt>本機最近匯出</dt><dd data-last-backup aria-live="polite">${escapeHtml(lastExport || '尚無匯出紀錄')}</dd></div>
+    </dl>
+    <details><summary>檢查明細</summary>
+      ${issues.map(row => `<p><strong>${escapeHtml(row.title)}</strong><br>${escapeHtml(row.detail)}</p>`).join('')}
+      <button type="button" class="secondary-btn" data-page="health">開啟完整系統檢查</button>
+    </details>
+    <details><summary>備份資料</summary><p>下載目前已載入的資料為 CSV。請至瀏覽器的下載紀錄確認檔案。</p>
+      <div class="option-exports">${getLaunchBackupItems().map(item => `<button type="button" class="secondary-btn" data-backup-export="${escapeHtml(item.key)}">${escapeHtml(item.title)}</button>`).join('')}</div>
+    </details>
+  </aside>`
+}
+
+function readLocalBackupRequest() {
+  try { return localStorage.getItem(localBackupKey()) } catch { return '' }
+}
+
 function renderOptionsPage() {
   const canEdit = canManageOptions()
 
@@ -18590,7 +18628,11 @@ function renderPageContent() {
   if (currentPage === 'line') return renderLineNotificationPage()
   if (currentPage === 'administrativeAnnouncement') return renderAdministrativeAnnouncementPage()
   if (currentPage === 'color') return renderColorSettingsPage()
-  if (currentPage === 'options') return renderOptionsPage()
+  if (currentPage === 'options') {
+    if (isMobileCalendarLayout() || !canSeePage(pages.find(page => page.key === 'health'), getRoleName())) return renderOptionsPage()
+    return `<div class="option-workspace"><section class="option-editor-panel" aria-label="選項管理">
+      <h3>選項管理</h3>${renderOptionsPage()}</section>${renderOptionsSystemPanel()}</div>`
+  }
   if (currentPage === 'users') return renderUsersPage()
   if (currentPage === 'health') return renderSystemHealthPage()
 
