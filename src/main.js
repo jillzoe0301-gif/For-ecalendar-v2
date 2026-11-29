@@ -10062,8 +10062,8 @@ function renderDesktopFieldDetailTable(rows) {
               <td>${escapeHtml(people.assigneeText || '-')}</td>
               <td><strong>${escapeHtml(purpose)}</strong>${reminders.length ? `<div class="field-detail-badges">${reminders.map(item => `<span class="field-special-badge">${renderFieldSpecialReminderIcon(item)} ${escapeHtml(getFieldSpecialReminderDisplay(item))}</span>`).join('')}</div>` : ''}</td>
               <td><strong>${escapeHtml(location)}</strong>${title && title !== '-' && title !== location ? `<small>${escapeHtml(title)}</small>` : ''}
-                ${row.address ? `<small class="copyable-address-text field-detail-address-copy" data-copy-card-address="${escapeHtml(row.address)}" title="點擊複製地址">${escapeHtml(row.address)}</small>` : ''}
-                ${result ? `<div class="field-detail-result">${renderFieldResultReminder(row)}</div>` : ''}</td>
+                <div class="field-location-meta">${row.address ? `<small class="copyable-address-text field-detail-address-copy" data-copy-card-address="${escapeHtml(row.address)}" title="點擊複製地址">${escapeHtml(row.address)}</small>` : ''}
+                  ${result ? renderFieldResultReminder(row, true) : ''}</div></td>
               <td class="field-description-text">${escapeHtml(row.description?.trim() || '—')}</td>
               <td>${people.showCreator && people.creatorText ? escapeHtml(people.creatorText) : '—'}</td>
               <td><span class="dc-field-status ${row.status === '已完成' ? 'is-done' : row.status === '取消' ? 'is-cancelled' : 'is-active'}">${escapeHtml(getScheduleStatusLabel(row))}</span></td>
@@ -10109,7 +10109,7 @@ function renderFieldDetailList(rows) {
               
               ${row.description?.trim() ? `<div class="field-description-text">內容：${escapeHtml(row.description.trim())}</div>` : ''}
               ${specialReminders.length ? `<div class="field-detail-badges">${specialReminders.map(item => `<span class="field-special-badge">${renderFieldSpecialReminderIcon(item)} ${escapeHtml(getFieldSpecialReminderDisplay(item))}</span>`).join('')}</div>` : ''}
-              ${result ? `<div class="field-detail-result">${renderFieldResultReminder(row)}</div>` : ''}
+              ${result ? renderFieldResultReminder(row, true) : ''}
             </div>
 
             <div class="field-detail-status">
@@ -28884,7 +28884,7 @@ function getFieldNoteValue(row, label) {
   return found ? found.slice(label.length + 1) : ''
 }
 
-function renderFieldResultReminder(row) {
+function renderFieldResultReminder(row, compact = false) {
   const result = getFieldResultFromRow(row)
   if (!result) return ''
 
@@ -28892,6 +28892,17 @@ function renderFieldResultReminder(row) {
   const detail = getFieldNoteValue(row, detailLabel)
   const adminName = getFieldNoteValue(row, '通知行政')
   const resultClass = result === '送件異常' ? 'is-abnormal' : 'is-supplement'
+
+  if (compact) {
+    return `<details class="field-result-disclosure ${resultClass}">
+      <summary>${escapeHtml(result)}</summary>
+      <div class="field-result-info">
+        ${detail ? `<div><strong>${detailLabel}：</strong>${escapeHtml(detail)}</div>` : ''}
+        ${adminName ? `<div><strong>通知行政：</strong>${escapeHtml(adminName)}</div>` : ''}
+        <div class="field-result-followup">已建立行政待辦，此外務項目已完成。</div>
+      </div>
+    </details>`
+  }
 
   return `
     <div class="field-result-reminder-panel ${resultClass}">

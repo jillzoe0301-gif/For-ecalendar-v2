@@ -618,3 +618,49 @@
   margin-inline-start: 6px;
   font-weight: 500;
 }
+
+/* Keep the result next to the address until its details are requested. */
+.field-location-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.field-result-disclosure {
+  min-width: 0;
+  max-width: 100%;
+  text-align: start;
+}
+.field-location-meta > .field-result-disclosure[open] {
+  flex-basis: 100%;
+}
+.field-result-disclosure > summary {
+  width: fit-content;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #f9eeea;
+  color: #873e2b;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 650;
+  cursor: pointer;
+}
+.field-result-disclosure.is-supplement > summary {
+  background: #f5f0e5;
+  color: #78571f;
+}
+.field-result-disclosure > summary:focus-visible {
+  outline: 2px solid #536aca;
+  outline-offset: 2px;
+}
+.field-result-info {
+  margin-block: 5px 2px;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid #d9dee9;
+  color: #384354;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.field-result-info > div { white-space: pre-line; }
+.field-result-followup { color: #626c7d; }
