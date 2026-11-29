@@ -1,3 +1,4 @@
+import { enhanceDesktopCreate } from './desktop-calendar.js'
 // Mobile forms: visual controls mirror existing form inputs, preserving submission and listeners.
 const node = (tag, cls, text) => { const el=document.createElement(tag); if(cls)el.className=cls; if(text!==undefined)el.textContent=text; return el }
 const btn = (cls, text) => {const el=node('button',cls,text);el.type='button';return el}
@@ -75,7 +76,7 @@ function installFieldFormLayout(form,syncs){
   if(next){const fields=[...form.querySelectorAll('.field-next-dependent')],hint=form.querySelector('.field-next-hint');const update=()=>{const on=Boolean(next.value);for(const f of fields){f.hidden=!on;f.querySelectorAll('input,select,textarea').forEach(el=>{el.disabled=!on})}if(hint)hint.hidden=!on};syncs.unshift(update);update()}
   for(const period of form.querySelectorAll('select[name$="_period"]')){const row=period.closest('.field-single-time-row'),hour=row?.querySelector('select[name$="_hour"]'),minute=row?.querySelector('select[name$="_minute"]');if(!row||!hour||!minute)continue;period.addEventListener('change',()=>{if(period.value==='不指定'){hour.value='';minute.value='00'}});const update=()=>{row.classList.toggle('pa-field-time-empty',period.value==='不指定'&&!hour.value)};syncs.push(update);update()}
 }
-export function enhanceSchedulePlanA(modal){
+export function enhanceSchedulePlanA(modal, staffDepartment){
   const form=modal.querySelector('form');if(!form||form.dataset.planA)return;form.dataset.planA='1';modal.classList.add('pa-modal');const syncs=[];
   installTimePairs(modal,form,syncs);for(const select of form.querySelectorAll('select'))installSelect(modal,select,syncs);
   const lists=[['#scheduleAssigneeBlock .checkbox-list','選擇執行人員','people'],['#editScheduleAssigneeBlock .checkbox-list','選擇執行人員','people'],['#meetingDepartmentAssigneeBlock .checkbox-list','選擇部門','department'],['#editMeetingDepartmentAssigneeBlock .checkbox-list','選擇部門','department'],['.pa-supervisor-list','選擇通知主管','people'],['.service-original-translator-direct-list','選擇通知原翻譯','people'],['details.service-admin-dropdown:not(.maintenance-notify-dropdown)','選擇通知行政','people'],['details.maintenance-notify-dropdown','選擇通知相關人員','people'],['details.field-staff-dropdown','選擇執行人員','people'],['.service-extra-check-list','選擇附加行程','extra']];
@@ -87,4 +88,5 @@ export function enhanceSchedulePlanA(modal){
   for(const box of form.querySelectorAll('.document-delivery-box')){const title=box.querySelector('.field-title');if(!title)continue;const count=node('span','pa-delivery-count');title.append(count);const update=()=>count.textContent=`已選 ${box.querySelectorAll('input[type=checkbox]:checked').length} 項`;syncs.push(update);update()}
   if(form.id==='scheduleForm'){const save=form.querySelector('.modal-actions button[type=submit]');if(save)save.textContent='儲存行程'}
   const sync=()=>{for(const f of syncs)f()};form.addEventListener('change',()=>queueMicrotask(sync));form.addEventListener('input',()=>queueMicrotask(sync));sync();
+  enhanceDesktopCreate(modal, staffDepartment)
 }

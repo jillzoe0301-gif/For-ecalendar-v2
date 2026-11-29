@@ -9,10 +9,14 @@ const name = input => {
   copy?.querySelectorAll('small,input').forEach(n=>n.remove())
   return (copy?.textContent || input.value).split('｜')[0].trim()
 }
+const department = input => {
+  const label=input.closest('label')
+  return label?.dataset.choiceDepartment || label?.querySelector('small')?.textContent.trim() || (label?.querySelector('span')?.textContent||'').split('｜')[1]?.trim() || ''
+}
 let activeClose
-function popup(anchor, host, title, build) {
+function popup(anchor, host, title, build, compact=false) {
   activeClose?.()
-  const panel=el('section','dc-popup')
+  const panel=el('section',compact?'dc-popup dc-people-popup':'dc-popup')
   panel.setAttribute('role','dialog'); panel.setAttribute('aria-label',title)
   const head=el('div','dc-popup-head'), close=button('×')
   head.append(el('strong','',title),close); panel.append(head); host.append(panel)
@@ -23,7 +27,7 @@ function popup(anchor, host, title, build) {
   close.onclick=dismiss; activeClose=dismiss
   document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',key,true);window.addEventListener('resize',dismiss)
   build(panel,dismiss)
-  const r=anchor.getBoundingClientRect(), width=Math.min(Math.max(r.width,300),420,window.innerWidth-24)
+  const r=anchor.getBoundingClientRect(), width=Math.min(Math.max(r.width,compact?270:300),compact?320:420,window.innerWidth-24)
   panel.style.width=width+'px';panel.style.left=Math.max(12,Math.min(r.left,window.innerWidth-width-12))+'px'
   const h=panel.getBoundingClientRect().height
   panel.style.top=Math.max(12,Math.min(r.bottom+6,window.innerHeight-h-12))+'px'
@@ -32,18 +36,22 @@ function popup(anchor, host, title, build) {
 function search(panel, placeholder, onChange){
   const input=el('input','dc-search');input.type='search';input.placeholder=placeholder;input.setAttribute('aria-label',placeholder);input.autocomplete='off';input.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};input.oninput=()=>onChange(input.value.trim().toLowerCase());panel.append(input)
 }
-function multi(anchor,host,source,title,{overview=false,group=false,extra=false}={}){
+function multi(anchor,host,source,title,{overview=false,group=false,extra=false,staffDepartment=()=>''}={}){
   const all=[...source.querySelectorAll('input[type=checkbox]')]
   const selected=new Set(all.filter(i=>i.checked));let query=''
   popup(anchor,host,title,(panel,dismiss)=>{
     const list=el('div','dc-options dc-multi-options'),foot=el('div','dc-popup-actions dc-multi-footer')
     if(extra) list.classList.add('dc-options-grid')
     const allBtn=button('全選','dc-button dc-text-action'),clear=button('清除','dc-button dc-text-action'),count=el('span','dc-count'),apply=button('套用','dc-button dc-primary')
+    const departments=new Map()
+    for(const i of all){const d=department(i)||(group?staffDepartment(i.value):'');if(d)departments.set(i.value,d)}
+    if(group)for(const i of host.querySelectorAll('input[type=checkbox]')){const d=department(i);if(d&&!departments.has(i.value))departments.set(i.value,d)}
     const visible=()=>all.filter(i=>name(i).toLowerCase().includes(query))
+    const byDepartment=rows=>{if(!group)return rows;const groups=new Map();for(const i of rows){const d=departments.get(i.value)||'其他人員';if(!groups.has(d))groups.set(d,[]);groups.get(d).push(i)}return [...groups.values()].flat()}
     const draw=()=>{
       list.replaceChildren();let previous=null
-      for(const input of visible()){
-        const dept=group?input.closest('label')?.dataset.choiceDepartment:''
+      for(const input of byDepartment(visible())){
+        const dept=group?(departments.get(input.value)||'其他人員'):''
         if(dept&&dept!==previous){list.append(el('div','dc-option-heading',dept));previous=dept}
         const row=button(name(input),'dc-option');row.setAttribute('aria-pressed',String(selected.has(input)));row.disabled=input.disabled
         row.onclick=()=>{selected.has(input)?selected.delete(input):selected.add(input);draw()}
@@ -60,17 +68,18 @@ function multi(anchor,host,source,title,{overview=false,group=false,extra=false}
       if(overview){for(const i of all)if(!i.disabled)i.checked=selected.has(i);dismiss();const form=source.closest('form');form.dataset.desktopFilterApply='1';form.requestSubmit()}
       else {for(const i of all)if(!i.disabled&&i.checked!==selected.has(i)){i.checked=selected.has(i);change(i)}dismiss()}
     }
-  })
+  },group)
 }
-export function enhanceDesktopCreate(modal){
-  const form=modal.querySelector('#scheduleForm');if(!form||!desktop())return
-  form.classList.add('dc-layout-a')
+export function enhanceDesktopCreate(modal, staffDepartment=()=> ''){
+  const form=modal.querySelector('form');if(!form||!desktop()||form.dataset.dcReady)return
+  form.dataset.dcReady='1';form.classList.add('dc-choices')
+  const create=form.id==='scheduleForm';if(create)form.classList.add('dc-layout-a')
   const syncs=[]
   const status=el('span','dc-status-badge','未完成')
   status.setAttribute('aria-label','執行狀態：未完成')
-  modal.querySelector('.modal-header h3')?.append(status)
+  if(create)modal.querySelector('.modal-header h3')?.append(status)
   const record=form.querySelector('.service-record-box'), need=record?.querySelector('[name="need_service_record"]')
-  if(need){
+  if(create&&need){
     const controls=el('div','dc-segments dc-record-choice')
     for(const [text,value] of [['需繳交',true],['無需繳交',false]]){
       const b=button(text);b.onclick=()=>{need.checked=value;change(need)};controls.append(b)
@@ -81,7 +90,7 @@ export function enhanceDesktopCreate(modal){
   const description=form.querySelector('textarea[name="description"]')
   const template=form.querySelector('#applyScheduleTypeContentBtn')
   const templateRow=template?.closest('.schedule-template-row')
-  if(description&&template&&templateRow){
+  if(create&&description&&template&&templateRow){
     const label=description.closest('label'), heading=el('div','dc-content-heading')
     const caption=el('span','','內容'), shortcut=button('帶入對應內容','dc-button dc-content-shortcut')
     shortcut.title=templateRow.querySelector('span')?.textContent.trim()||''
@@ -92,7 +101,9 @@ export function enhanceDesktopCreate(modal){
   }
   for(const select of form.querySelectorAll('select')){
     if(select.multiple|| /(?:_hour|_minute)$/.test(select.name))continue
-    const direct=['repeat_mode','time_type','has_documents'].includes(select.name)
+    const direct=['repeat_mode','time_type','has_documents','has_extra_schedule','leave_meeting_type','edit_leave_meeting_type','activity_scope','edit_activity_scope','next_action_type'].includes(select.name)||/(?:_time_type|_period)$/.test(select.name)
+    const isStaff=/staff|executor|assignee|supervisor|proxy/.test(select.name)
+    if(!create&&!direct&&!isStaff)continue
     const wrap=el('div',direct?'dc-segments':'dc-trigger-wrap')
     select.classList.add('dc-source');select.after(wrap)
     if(direct){
@@ -103,15 +114,34 @@ export function enhanceDesktopCreate(modal){
       const sync=()=>{b.textContent=select.selectedOptions[0]?.textContent.trim()||'請選擇';b.disabled=select.disabled}
       syncs.push(sync)
       b.onclick=e=>{e.preventDefault();popup(b,modal,select.closest('label')?.firstChild?.textContent.trim()||'選擇項目',(panel,dismiss)=>{
-        const list=el('div','dc-options');const draw=q=>{list.replaceChildren(...[...select.options].filter(o=>o.textContent.toLowerCase().includes(q)).map(o=>{const item=button(o.textContent.trim(),'dc-option');item.disabled=o.disabled;item.setAttribute('aria-pressed',String(o.value===select.value));item.onclick=()=>{select.value=o.value;change(select);dismiss()};return item}))};search(panel,'搜尋選項',draw);panel.append(list);draw('')
-      })}
+        const list=el('div','dc-options');const draw=q=>{list.replaceChildren();const groups=new Map();for(const o of [...select.options]){const text=o.textContent.trim(),label=isStaff?text.split('｜')[0]:text;if(!label.toLowerCase().includes(q))continue;const dept=isStaff&&o.value?(text.split('｜')[1]?.trim()||staffDepartment(o.value)||'其他人員'):'';if(!groups.has(dept))groups.set(dept,[]);groups.get(dept).push([o,label])}for(const [dept,opts] of groups){if(dept)list.append(el('div','dc-option-heading',dept));for(const [o,label] of opts){const item=button(label,'dc-option');item.disabled=o.disabled;item.setAttribute('aria-pressed',String(o.value===select.value));item.onclick=()=>{select.value=o.value;change(select);dismiss()};list.append(item)}}};search(panel,isStaff?'搜尋姓名':'搜尋選項',draw);panel.append(list);draw('')
+      },isStaff)}
     }
   }
-  const types=[['#scheduleAssigneeBlock .checkbox-list','選擇人員'],['.pa-supervisor-list','通知主管'],['.service-original-translator-direct-list','通知原翻譯'],['details.service-admin-dropdown:not(.maintenance-notify-dropdown)','通知行政'],['details.maintenance-notify-dropdown','通知相關人員'],['.service-extra-check-list','附加行程']]
-  for(const [selector,title] of types) for(const source of form.querySelectorAll(selector)){
+  const types=[['#scheduleAssigneeBlock .checkbox-list','選擇人員'],['.edit-assignee-box .checkbox-list','選擇人員'],['details.field-staff-dropdown','選擇人員'],['.pa-supervisor-list','通知主管'],['.service-original-translator-direct-list','通知原翻譯'],['details.service-admin-dropdown:not(.maintenance-notify-dropdown)','通知行政'],['details.maintenance-notify-dropdown','通知相關人員'],['.service-extra-check-list','附加行程']]
+  const sources=new Map()
+  for(const [selector,title] of types)for(const source of form.querySelectorAll(selector))sources.set(source,title)
+  for(const source of form.querySelectorAll('.pa-native-multi')){
+    if(sources.has(source))continue
+    const trigger=source.previousElementSibling
+    const title=trigger?.getAttribute('aria-label')?.split('，')[0]||'選擇人員'
+    sources.set(source,title)
+  }
+  for(const [source,title] of sources){
+    if([...sources.keys()].some(p=>p!==source&&p.contains(source)))continue
+    const people=!title.includes('部門')&&!title.includes('附加行程')
     const b=button('','dc-trigger dc-multi-trigger');source.before(b);source.classList.add('dc-source')
-    const sync=()=>{const picked=[...source.querySelectorAll('input[type=checkbox]:checked')];b.textContent=picked.length?'已選 '+picked.length+' 項｜'+picked.slice(0,2).map(name).join('、')+(picked.length>2?'…':''):title==='附加行程'?'選擇附加行程（選填）':title+'（未選）'}
-    syncs.push(sync);b.onclick=()=>multi(b,modal,source,title,{extra:title==='附加行程'})
+    const sync=()=>{const picked=[...source.querySelectorAll('input[type=checkbox]:checked')];b.textContent=picked.length?'已選 '+picked.length+(people?' 位｜':' 項｜')+picked.slice(0,2).map(name).join('、')+(picked.length>2?'…':''):title==='附加行程'?'選擇附加行程（選填）':title+'（未選）'}
+    syncs.push(sync);b.onclick=()=>multi(b,modal,source,title,{group:people,extra:title.includes('附加行程'),staffDepartment})
+  }
+  // The original label/input remains clickable and keyboard accessible.
+  for(const input of form.querySelectorAll('input[type=checkbox], input[type=radio]')){
+    const label=input.closest('label')
+    if(!label||input.closest('.dc-source,.pa-native-multi')||create&&input.closest('.service-record-box'))continue
+    if(label.matches('.inline-check,.service-check')||input.type==='radio'||/document_items|delivery_items|repeat_weekdays/.test(input.name)){
+      label.classList.add('dc-quick-label')
+      label.closest('.inline-check-list')?.classList.add('dc-quick-list')
+    }
   }
   const sync=()=>syncs.forEach(fn=>fn())
   form.addEventListener('change',()=>queueMicrotask(sync));sync()

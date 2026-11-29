@@ -150,3 +150,34 @@
   #scheduleForm.dc-layout-a #documentOptionsBlock:not(.hidden):not(.compact-special-hidden){grid-column:1/-1!important;order:54!important}
   #scheduleForm.dc-layout-a > [data-section="service"] > .conditional-service:not(.hidden):not(.compact-special-hidden){grid-column:1/-1!important;order:45!important}
 }
+
+/* Desktop selection consistency; the original mobile controls are not restyled. */
+@media (min-width:769px) and (pointer:fine) {
+  #scheduleForm.dc-layout-a > label:has(#categorySelect){order:1!important}
+  #scheduleForm.dc-layout-a .common-title-field,#scheduleForm.dc-layout-a label:has(input[name="customer_name"]){order:10!important}
+  #scheduleForm.dc-layout-a .leave-meeting-subtype-section:not(.hidden){order:12!important}
+  #scheduleForm.dc-layout-a .leave-meeting-subtype-section > label{grid-column:1/-1!important}
+  #editScheduleForm.dc-choices > label:has(#editCategorySelect){order:-2!important}
+  form.dc-choices .dc-source{display:none!important}
+  form.dc-choices .dc-segments,form.dc-choices .dc-trigger-wrap{display:flex!important;gap:4px;flex-wrap:wrap;min-width:0}
+  form.dc-choices .dc-multi-trigger{display:flex!important}
+  form.dc-choices .dc-segments > button{height:34px!important;min-height:34px!important;padding:6px 10px!important}
+  form.dc-choices .dc-quick-list{display:flex!important;flex-wrap:wrap!important;gap:6px!important;align-items:center!important}
+  form.dc-choices label.dc-quick-label:not(.hidden){position:relative!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex-direction:row!important;width:auto!important;min-height:34px!important;min-width:0!important;padding:6px 12px!important;margin:0!important;border:1px solid #d9deeb!important;border-radius:6px!important;background:white!important;color:#303b58!important;font-size:13px!important;font-weight:600!important;line-height:1.35!important;cursor:pointer;box-sizing:border-box!important}
+  form.dc-choices label.dc-quick-label:has(input:checked){background:#eeefff!important;color:#454ac4!important;border-color:#9699ed!important}
+  form.dc-choices label.dc-quick-label:has(input:disabled){opacity:.55;cursor:default}
+  form.dc-choices label.dc-quick-label:focus-within{outline:2px solid #9599ed;outline-offset:2px}
+  form.dc-choices label.dc-quick-label > input:is([type=checkbox],[type=radio]){position:absolute!important;width:1px!important;height:1px!important;min-width:0!important;min-height:0!important;opacity:0!important;pointer-events:none!important;margin:0!important;padding:0!important}
+  form.dc-choices #documentOptionsBlock .dc-quick-list{gap:6px!important}
+  form.dc-choices #documentOptionsBlock .dc-quick-label{flex:0 1 110px!important}
+  .dc-people-popup{padding:10px!important;gap:7px!important}
+  .dc-people-popup .dc-options{max-height:min(300px,43vh);gap:0!important}
+  .dc-people-popup .dc-option{min-height:28px!important;padding:5px 6px!important;font-weight:500!important}
+  .dc-people-popup .dc-option-heading{padding:5px 3px 3px!important;font-size:11px!important}
+}
+@media (min-width:769px) and (pointer:fine) {
+  #scheduleForm.dc-layout-a label.dc-quick-label:not(.hidden){padding:6px 12px!important;flex-direction:row!important;line-height:1.35!important;font-weight:600!important;justify-content:center!important}
+}
+@media (min-width:769px) and (pointer:fine) {
+  form.dc-choices .dc-quick-label .field-special-icon{display:none!important}
+}

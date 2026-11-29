@@ -7,7 +7,7 @@ import './schedule-detail-plan-a.css'
 import './mobile-modal-safe.css'
 import './holiday-birthday-login.css'
 import './desktop-calendar.css'
-import { enhanceDesktopCreate, bindDesktopOverview } from './desktop-calendar.js'
+import { bindDesktopOverview } from './desktop-calendar.js'
 import { getHolidayEntries, renderHolidayLabels, bindHolidayDetails } from './holiday-calendar.js'
 import { enhanceSchedulePlanA } from './schedule-plan-a.js'
 import versionInfoIcon from './assets/version-info-icon.png'
@@ -10860,7 +10860,7 @@ async function openMeetingRoomModal(defaults = {}) {
   document.querySelector('#closeMeetingModalBtn').addEventListener('click', () => modal.remove())
   document.querySelector('#cancelMeetingModalBtn').addEventListener('click', () => modal.remove())
   document.querySelector('#meetingRoomForm').addEventListener('submit', event => saveMeetingRoomSchedule(event, modal))
-  enhanceSchedulePlanA(modal)
+  enhanceSchedulePlanA(modal, staffId => getStaffRowById(staffId)?.department_name || '')
 }
 
 async function saveMeetingRoomSchedule(event, modal) {
@@ -11121,7 +11121,7 @@ async function openEditMeetingRoomModal(scheduleId, occurrenceDate = '') {
   document.querySelector('#closeMeetingEditModalBtn').addEventListener('click', () => modal.remove())
   document.querySelector('#cancelMeetingEditModalBtn').addEventListener('click', () => modal.remove())
   document.querySelector('#meetingRoomEditForm').addEventListener('submit', event => saveEditedMeetingRoomSchedule(event, modal, row))
-  enhanceSchedulePlanA(modal)
+  enhanceSchedulePlanA(modal, staffId => getStaffRowById(staffId)?.department_name || '')
 }
 
 async function saveEditedMeetingRoomSchedule(event, modal, originalRow) {
@@ -28690,7 +28690,7 @@ function openEditFieldScheduleModal(scheduleId) {
     })
   }
   document.querySelector('#editFieldScheduleForm').addEventListener('submit', event => saveEditedFieldSchedule(event, modal, row))
-  enhanceSchedulePlanA(modal)
+  enhanceSchedulePlanA(modal, staffId => getStaffRowById(staffId)?.department_name || '')
 }
 
 async function saveEditedFieldSchedule(event, modal, originalRow) {
@@ -29733,7 +29733,7 @@ function openFieldScheduleModal(defaults = {}) {
   document.querySelector('#closeFieldModalBtn').addEventListener('click', () => modal.remove())
   document.querySelector('#cancelFieldModalBtn').addEventListener('click', () => modal.remove())
   document.querySelector('#fieldScheduleForm').addEventListener('submit', event => saveFieldSchedule(event, modal))
-  enhanceSchedulePlanA(modal)
+  enhanceSchedulePlanA(modal, staffId => getStaffRowById(staffId)?.department_name || '')
 }
 
 async function saveFieldSchedule(event, modal) {
@@ -30668,8 +30668,7 @@ function openScheduleModal(defaults = {}) {
   document.querySelector('#closeModalBtn').addEventListener('click', () => modal.remove())
   document.querySelector('#cancelModalBtn').addEventListener('click', () => modal.remove())
   document.querySelector('#scheduleForm').addEventListener('submit', event => saveSchedule(event, modal))
-  enhanceSchedulePlanA(modal)
-  enhanceDesktopCreate(modal)
+  enhanceSchedulePlanA(modal, staffId => getStaffRowById(staffId)?.department_name || '')
 }
 
 function getTimeValue(form, prefix) {
@@ -32561,7 +32560,7 @@ function openEditScheduleModal(scheduleId, occurrenceDate = '') {
   document.querySelector('#closeEditModalBtn').addEventListener('click', () => modal.remove())
   document.querySelector('#cancelEditModalBtn').addEventListener('click', () => modal.remove())
   document.querySelector('#editScheduleForm').addEventListener('submit', event => saveEditedSchedule(event, modal, row))
-  enhanceSchedulePlanA(modal)
+  enhanceSchedulePlanA(modal, staffId => getStaffRowById(staffId)?.department_name || '')
 }
 
 
