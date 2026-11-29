@@ -7483,6 +7483,31 @@ function renderApp() {
     })
   }
 
+  const directoryPage = document.querySelector('.dir-page')
+  if (directoryPage) {
+    directoryPage.addEventListener('click', event => {
+      const button = event.target.closest('button')
+      if (!button) return
+      if (button.dataset.inlineDetail) {
+        const row = document.getElementById(button.dataset.inlineDetail)
+        row.hidden = !row.hidden
+        button.setAttribute('aria-expanded', String(!row.hidden))
+      }
+      if (button.hasAttribute('data-team-all')) {
+        button.closest('.dir-department').querySelectorAll('[data-extra-person]').forEach(row => { row.hidden = false })
+        button.hidden = true
+      }
+      if (button.hasAttribute('data-team-toggle')) {
+        const groups = [...directoryPage.querySelectorAll('.dir-department')]
+        const open = !groups.some(group => group.open)
+        groups.forEach(group => { group.open = open })
+      }
+    })
+    directoryPage.addEventListener('toggle', event => {
+      const toggle = directoryPage.querySelector('[data-team-toggle]')
+      if (toggle && event.target.matches('.dir-department')) toggle.textContent = directoryPage.querySelector('.dir-department[open]') ? '全部收合' : '全部展開'
+    }, true)
+  }
   const auditForm = document.querySelector('#auditForm')
   if (auditForm) {
     auditForm.addEventListener('submit', event => {
@@ -8993,9 +9018,45 @@ function getAuditActionTypes() {
   return ['全部', ...types]
 }
 
+function renderDesktopAudit(results, actions) {
+  const dates = [auditFilters.startDate || '不限', auditFilters.endDate || '不限']
+  const extra = [auditFilters.sourceType, auditFilters.department, auditFilters.staffId].filter(value => value && value !== '全部').length
+  const sourceNames = { schedule: '行程', service_record: '服務紀錄單', staff: '人員', profile: '帳號' }
+  const fields = { title: '標題', start_date: '開始日期', end_date: '結束日期', start_time: '開始時間', end_time: '結束時間', status: '狀態', address: '地址', description: '內容' }
+  function renderRow(row, index) {
+    const source = sourceNames[row.source_type] || row.source_type || '未指定'
+    const schedule = getAuditRelatedSchedule(row)
+    const title = row.new_data?.title || row.old_data?.title || schedule?.title || source
+    const changes = Object.entries(fields).filter(([key]) => Object.hasOwn(row.old_data || {}, key) && Object.hasOwn(row.new_data || {}, key) && row.old_data[key] !== row.new_data[key])
+    const recorded = changes.map(([key, label]) => `${label}：${row.old_data[key] ?? '空白'} → ${row.new_data[key] ?? '空白'}`)
+    const summary = recorded[0] || String(row.note || '').replace(/^V\d+[\w-]*\s*/i, '') || row.action_type
+    return `<tr><td>${escapeHtml(formatDateTime(row.created_at))}</td><td>${escapeHtml(row.operated_by_name || '—')}</td>
+      <td><span class="dir-badge">${escapeHtml(row.action_type || '—')}</span></td><td>${escapeHtml(title)}</td><td>${escapeHtml(summary || '—')}</td>
+      <td><button class="dir-link" type="button" data-inline-detail="audit-detail-${index}" aria-expanded="false" aria-controls="audit-detail-${index}">查看</button></td></tr>
+      <tr hidden id="audit-detail-${index}" class="dir-expanded"><td colspan="6">
+        ${recorded.map(change => `<div>${escapeHtml(change)}</div>`).join('')}
+        <div>來源：${escapeHtml(source)}　${escapeHtml(row.note || '')}</div>
+        <button class="dir-link" type="button" data-view-audit-index="${index}">完整紀錄</button></td></tr>`
+  }
+  return `<section class="dir-page"><div class="page-toolbar"><h3>異動紀錄</h3><div class="toolbar-actions"><button id="refreshBtn" class="secondary-btn">重新整理</button></div></div>
+    ${auditLoading ? '<p role="status">正在讀取異動紀錄…</p>' : ''}${auditError ? `<p class="error-card">${escapeHtml(auditError)}</p>` : ''}
+    <form id="auditForm" class="dir-filter"><label>關鍵字<input name="keyword" placeholder="搜尋操作人、行程或備註" value="${escapeHtml(auditFilters.keyword)}"></label>
+      <details class="dir-pop"><summary>日期範圍｜${auditFilters.startDate || auditFilters.endDate ? escapeHtml(dates.join(' ～ ')) : '全部期間'}</summary><div>
+      <label>起日<input type="date" name="startDate" value="${escapeHtml(auditFilters.startDate)}"></label><label>迄日<input type="date" name="endDate" value="${escapeHtml(auditFilters.endDate)}"></label></div></details>
+      <label>動作<select name="actionType">${actions}</select></label>
+      <details class="dir-pop"><summary>更多篩選${extra ? '（' + extra + '）' : ''}</summary><div>
+      <label>來源<select name="sourceType">${getAuditSourceTypes().map(type => `<option value="${escapeHtml(type)}" ${type === auditFilters.sourceType ? 'selected' : ''}>${escapeHtml(sourceNames[type] || type)}</option>`).join('')}</select></label>
+      <label>部門<select name="department">${getAuditDepartmentOptions()}</select></label><label>人員<select name="staffId">${getAuditStaffOptions()}</select></label></div></details>
+      <button class="primary-btn">搜尋</button><button class="dir-link" id="resetAuditBtn" type="button">重設</button></form>
+    <div class="dir-counts">共 ${results.length} 筆　新增 ${results.filter(r => r.action_type === '新增').length}　修改類 ${results.filter(r => String(r.action_type).includes('修改')).length}　取消 ${results.filter(r => r.action_type === '取消').length}　行程異動 ${results.filter(r => r.source_type === 'schedule').length}</div>
+    ${results.length ? `<div class="dir-scroll"><table class="dir-table"><thead><tr>${['異動時間','操作人','動作','異動項目','變更摘要','明細'].map(label => `<th>${label}</th>`).join('')}</tr></thead><tbody>${results.map(renderRow).join('')}</tbody></table></div>` : '<p class="empty-state">沒有符合條件的異動紀錄。</p>'}</section>`
+}
+
 function renderAuditPage() {
   const results = getAuditFilteredRows()
   const actionOptions = getAuditActionTypes().map(item => `<option value="${escapeHtml(item)}" ${auditFilters.actionType === item ? 'selected' : ''}>${escapeHtml(item)}</option>`).join('')
+
+  if (!isMobileCalendarLayout()) return renderDesktopAudit(results, actionOptions)
 
   return `
     <div class="page-toolbar">
@@ -25145,12 +25206,50 @@ function renderUsersSummary(rows) {
   `
 }
 
+function renderUserRowActions(staff, desktop = false) {
+  const loginEmail = getStaffLoginEmail(staff)
+  const ownPasswordEmail = getOwnPasswordEmail(staff)
+  const selfPasswordButton = ownPasswordEmail
+    ? `<button type="button" class="user-action-btn is-self-password" data-change-own-password="${escapeHtml(ownPasswordEmail)}">密碼</button>`
+    : ''
+  const canShowActions = canManageUsers()
+  return canShowActions
+    ? `
+        <button type="button" class="user-action-btn is-edit" data-edit-user="${staff.staff_id}" ${canEditUserProfile(staff) ? '' : 'disabled'}>修改</button>
+        ${selfPasswordButton}
+        ${!desktop && canResetUserPassword(staff)
+          ? `<button type="button" class="user-action-btn is-reset" data-reset-password-email="${escapeHtml(loginEmail)}" data-reset-password-name="${escapeHtml(staff.name || '')}">重設</button>`
+          : ''
+        }
+        ${canRebindUserLogin(staff)
+          ? `<button type="button" class="user-action-btn is-rebind" data-rebind-login-staff="${staff.staff_id}">重綁</button>`
+          : ''
+        }
+        ${canCreateUserLogin(staff)
+          ? `<button type="button" class="user-action-btn is-create" data-create-login-staff="${staff.staff_id}">綁定</button>`
+          : ''
+        }
+        ${canDeactivateUserProfile(staff)
+          ? `<button type="button" class="user-action-btn is-disable" data-disable-user="${staff.staff_id}" data-disable-user-name="${escapeHtml(staff.name || '')}">停用</button>`
+          : ''
+        }
+        ${canActivateUserProfile(staff)
+          ? `<button type="button" class="user-action-btn is-activate" data-activate-user="${staff.staff_id}" data-activate-user-name="${escapeHtml(staff.name || '')}">啟用</button>`
+          : ''
+        }
+        ${canDeleteUserProfile(staff)
+          ? `<button type="button" class="user-action-btn is-delete" data-delete-user="${staff.staff_id}" data-delete-user-name="${escapeHtml(staff.name || '')}">刪除</button>`
+          : ''
+        }
+      `
+    : `${selfPasswordButton}${selfPasswordButton ? '' : `<span class="users-action-muted">${canToggleUserFieldStaff() ? '可調整外務' : '僅檢視'}</span>`}`
+}
+
 function renderUsersList(rows) {
   if (!rows.length) {
     return `<div class="empty-state">目前沒有符合條件的人員。</div>`
   }
 
-  const canEditUserAccount = canManageUsers()
   const canToggleFieldStaff = canToggleUserFieldStaff()
 
   return `
@@ -25169,42 +25268,8 @@ function renderUsersList(rows) {
 
         ${rows.map(staff => {
           const loginEmail = getStaffLoginEmail(staff)
-          const ownPasswordEmail = getOwnPasswordEmail(staff)
-          const selfPasswordButton = ownPasswordEmail
-            ? `<button type="button" class="user-action-btn is-self-password" data-change-own-password="${escapeHtml(ownPasswordEmail)}">密碼</button>`
-            : ''
           const statusText = getStaffDisplayStatus(staff)
-          const canShowActions = canEditUserAccount
-          const actionButtons = canShowActions
-            ? `
-                <button type="button" class="user-action-btn is-edit" data-edit-user="${staff.staff_id}" ${canEditUserProfile(staff) ? '' : 'disabled'}>修改</button>
-                ${selfPasswordButton}
-                ${canResetUserPassword(staff)
-                  ? `<button type="button" class="user-action-btn is-reset" data-reset-password-email="${escapeHtml(loginEmail)}" data-reset-password-name="${escapeHtml(staff.name || '')}">重設</button>`
-                  : ''
-                }
-                ${canRebindUserLogin(staff)
-                  ? `<button type="button" class="user-action-btn is-rebind" data-rebind-login-staff="${staff.staff_id}">重綁</button>`
-                  : ''
-                }
-                ${canCreateUserLogin(staff)
-                  ? `<button type="button" class="user-action-btn is-create" data-create-login-staff="${staff.staff_id}">綁定</button>`
-                  : ''
-                }
-                ${canDeactivateUserProfile(staff)
-                  ? `<button type="button" class="user-action-btn is-disable" data-disable-user="${staff.staff_id}" data-disable-user-name="${escapeHtml(staff.name || '')}">停用</button>`
-                  : ''
-                }
-                ${canActivateUserProfile(staff)
-                  ? `<button type="button" class="user-action-btn is-activate" data-activate-user="${staff.staff_id}" data-activate-user-name="${escapeHtml(staff.name || '')}">啟用</button>`
-                  : ''
-                }
-                ${canDeleteUserProfile(staff)
-                  ? `<button type="button" class="user-action-btn is-delete" data-delete-user="${staff.staff_id}" data-delete-user-name="${escapeHtml(staff.name || '')}">刪除</button>`
-                  : ''
-                }
-              `
-            : `${selfPasswordButton}${selfPasswordButton ? '' : `<span class="users-action-muted">${canToggleFieldStaff ? '可調整外務' : '僅檢視'}</span>`}`
+          const actionButtons = renderUserRowActions(staff)
 
           return `
             <div class="users-table-row ${statusText === '停用' ? 'is-disabled-user' : ''} ${statusText === '已刪除' ? 'is-deleted-user' : ''}">
@@ -25233,33 +25298,60 @@ function renderUsersList(rows) {
   `
 }
 
+function renderDesktopUsers(rows, filterForm) {
+  const manage = canManageUsers()
+  const showLogin = canViewAccountLastLoginStatus()
+  const groups = new Map()
+  for (const staff of rows) {
+    const name = String(staff.department_name || '').trim() || '未設定部門'
+    if (!groups.has(name)) groups.set(name, [])
+    groups.get(name).push(staff)
+  }
+  const priority = ['營運一部', '營運二部']
+  const departments = [...new Set([...priority.filter(name => groups.has(name)), ...sortDepartmentNamesByFixedOrder([...groups.keys()])])]
+  const filtered = userAccountFilters.keyword || ['department', 'role', 'fieldStaff'].some(key => userAccountFilters[key] !== '全部')
+  function userRow(staff, index) {
+    const email = getStaffLoginEmail(staff)
+    const key = escapeHtml(staff.staff_id)
+    const status = getStaffDisplayStatus(staff)
+    const actions = renderUserRowActions(staff, true)
+    return `<tr ${index >= 3 && !filtered ? 'hidden data-extra-person' : ''}>
+      <td><strong>${escapeHtml(staff.name)}</strong>${status !== '啟用' ? ` <small>${escapeHtml(status)}</small>` : ''}</td>
+      <td>${escapeHtml(staff.position || staff.position_name || '—')}</td><td>${escapeHtml(staff.role || '—')}</td>
+      <td>${canToggleUserFieldStaff() ? `<label><input aria-label="${escapeHtml(staff.name)}是否為外務人員" type="checkbox" data-field-staff-toggle="${key}" ${isStaffFieldWorker(staff) ? 'checked' : ''}> 外務</label>` : isStaffFieldWorker(staff) ? '是' : '否'}</td>
+      <td class="${email ? '' : 'dir-unbound'}">${getStaffLoginStatus(staff)}</td>
+      ${showLogin ? `<td>${renderStaffLastLoginStatus(staff).replace('最後登入：','')}</td>` : ''}
+      <td><div class="dir-actions"><button type="button" class="dir-link" data-inline-detail="person-${key}" aria-controls="person-${key}" aria-expanded="false">詳情</button>
+      ${canResetUserPassword(staff) ? `<button type="button" class="dir-link" data-reset-password-email="${escapeHtml(email)}" data-reset-password-name="${escapeHtml(staff.name)}">修改密碼</button>` : ''}
+      ${manage ? `<details class="dir-pop dir-row-menu"><summary aria-label="${escapeHtml(staff.name)}的更多操作">⋯</summary><div>${actions}</div></details>` : ''}</div></td></tr>
+      <tr id="person-${key}" class="dir-expanded" hidden><td colspan="${showLogin ? 7 : 6}">登入帳號：${escapeHtml(email || '未綁定')}　狀態：${escapeHtml(status)}</td></tr>`
+  }
+  function department(name) {
+    const staff = groups.get(name)
+    const open = filtered || departments.length === 1 || priority.includes(name) || (!priority.some(d => groups.has(d)) && name === departments[0])
+    return `<details class="dir-department" ${open ? 'open' : ''}><summary>${escapeHtml(name)} <small>${staff.length} 人</small></summary>
+      <table class="dir-table"><thead><tr>${['姓名','職務','角色','外務','帳號綁定',...(showLogin ? ['最近登入'] : []),'操作'].map(label => `<th>${label}</th>`).join('')}</tr></thead><tbody>${staff.map(userRow).join('')}</tbody></table>
+      ${staff.length > 3 && !filtered ? `<button class="dir-link dir-show-team" type="button" data-team-all>查看全部 ${staff.length} 人</button>` : ''}</details>`
+  }
+  return `<section class="dir-page"><div class="page-toolbar"><h3>人員／帳號</h3><div class="dir-actions">
+    <button id="changeMyPasswordBtn" class="secondary-btn">修改我的密碼</button>${manage ? '<button id="addUserAccountBtn" class="primary-btn">新增人員</button>' : ''}
+    <details class="dir-pop dir-row-menu"><summary>更多操作</summary><div class="toolbar-actions">
+    ${manage ? '<button id="checkLoginFunctionBtn" class="secondary-btn">檢查帳號功能</button>' : ''}<button id="refreshBtn" class="secondary-btn">重新整理</button></div></details></div></div>
+    ${canViewAllUserAccounts() ? filterForm : ''}
+    <div class="dir-metrics"><span>總人數 ${rows.length}　啟用 ${rows.filter(r => getStaffDisplayStatus(r) === '啟用').length}　停用 ${rows.filter(r => getStaffDisplayStatus(r) === '停用').length}　外務 ${rows.filter(isStaffFieldWorker).length}　已綁定 ${rows.filter(r => getStaffLoginEmail(r)).length}</span>
+    ${departments.length > 1 ? '<button type="button" class="dir-link" data-team-toggle>全部收合</button>' : ''}</div>
+    <div class="dir-notes">${appSettingsError ? '<small>共用設定使用本機暫存</small>' : ''}<details><summary>權限說明</summary><p>${manage ? '可管理人員、綁定帳號及修改已綁定帳號的密碼。' : canViewAllUserAccounts() ? '可查看各部門人員與調整外務身分，密碼僅可修改自己的。' : '可查看自己的帳號資料及修改自己的密碼。'}</p></details></div>
+    ${departments.map(department).join('') || '<p class="empty-state">沒有符合條件的人員。</p>'}</section>`
+}
+
 function renderUsersPage() {
   const sourceRows = allStaffList.length ? allStaffList : staffList
   const rows = sortStaffRowsForSelection(getUserAccountVisibleRows(sourceRows).filter(matchesUserAccountFilters))
   const canEditUserAccount = canManageUsers()
   const canViewAllAccounts = canViewAllUserAccounts()
 
-  return `
-    <div class="page-toolbar">
-      <div>
-        <h3>人員 / 帳號</h3>
-        <p class="muted">依角色顯示帳號資訊：管理員可全部管理；主管可看全部並調整外務；其他角色只看自己的帳號資訊。</p>
-      </div>
-      <div class="toolbar-actions">
-        <button class="secondary-btn self-password-btn" id="changeMyPasswordBtn">修改我的密碼</button>
-        ${canEditUserAccount ? '<button class="secondary-btn" id="checkLoginFunctionBtn">檢查帳號功能</button><button class="primary-btn" id="addUserAccountBtn">新增人員</button>' : ''}
-        ${canViewAllAccounts ? '<button class="secondary-btn" id="resetUsersFilterBtn">清除條件</button>' : ''}
-        <button class="secondary-btn" id="refreshBtn">重新整理</button>
-      </div>
-    </div>
-
-    <div class="notice">
-      人員 / 帳號檢視權限：管理員可全部管理，並可查看每個帳號最後一次登入狀況；主管可檢視全部並修改「是否外務人員」；行政 / 海外、翻譯、外務 / 宿管人員 / 會計、一般職員、顧問只可查看自己的帳號資訊。所有角色都可以修改自己的密碼。管理員可用「重綁」重新綁定登入帳號；按「停用」會保留人員資料但停用帳號；按「刪除」會採封存刪除，不硬刪歷史資料，避免行程、服務紀錄單或異動紀錄被破壞。
-    </div>
-    ${renderAppSettingSyncNotice()}
-
-    ${canViewAllAccounts ? `
-      <form id="usersFilterForm" class="users-filter-panel users-filter-panel-field-staff">
+  const desktop = !isMobileCalendarLayout()
+  const filterForm = canViewAllAccounts ? `<form id="usersFilterForm" class="users-filter-panel users-filter-panel-field-staff">
         <label>
           關鍵字
           <input name="keyword" value="${escapeHtml(userAccountFilters.keyword)}" placeholder="搜尋姓名、部門、職務、角色">
@@ -25285,8 +25377,30 @@ function renderUsersPage() {
         </label>
 
         <button type="submit" class="primary-btn">篩選</button>
-      </form>
-    ` : '<div class="notice user-self-only-notice">目前角色只顯示自己的帳號資訊；如需修改基本資料請洽管理員，但可以自行修改登入密碼。</div>'}
+        ${desktop ? '<button type="button" id="resetUsersFilterBtn" class="dir-link">重設</button>' : ''}
+      </form>` : ''
+  if (desktop) return renderDesktopUsers(rows, filterForm)
+
+  return `
+    <div class="page-toolbar">
+      <div>
+        <h3>人員 / 帳號</h3>
+        <p class="muted">依角色顯示帳號資訊：管理員可全部管理；主管可看全部並調整外務；其他角色只看自己的帳號資訊。</p>
+      </div>
+      <div class="toolbar-actions">
+        <button class="secondary-btn self-password-btn" id="changeMyPasswordBtn">修改我的密碼</button>
+        ${canEditUserAccount ? '<button class="secondary-btn" id="checkLoginFunctionBtn">檢查帳號功能</button><button class="primary-btn" id="addUserAccountBtn">新增人員</button>' : ''}
+        ${canViewAllAccounts ? '<button class="secondary-btn" id="resetUsersFilterBtn">清除條件</button>' : ''}
+        <button class="secondary-btn" id="refreshBtn">重新整理</button>
+      </div>
+    </div>
+
+    <div class="notice">
+      人員 / 帳號檢視權限：管理員可全部管理，並可查看每個帳號最後一次登入狀況；主管可檢視全部並修改「是否外務人員」；行政 / 海外、翻譯、外務 / 宿管人員 / 會計、一般職員、顧問只可查看自己的帳號資訊。所有角色都可以修改自己的密碼。管理員可用「重綁」重新綁定登入帳號；按「停用」會保留人員資料但停用帳號；按「刪除」會採封存刪除，不硬刪歷史資料，避免行程、服務紀錄單或異動紀錄被破壞。
+    </div>
+    ${renderAppSettingSyncNotice()}
+
+    ${canViewAllAccounts ? filterForm : '<div class="notice user-self-only-notice">目前角色只顯示自己的帳號資訊；如需修改基本資料請洽管理員，但可以自行修改登入密碼。</div>'}
 
     <section class="current-user-card">
       <div>
