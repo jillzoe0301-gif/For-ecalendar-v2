@@ -213,3 +213,64 @@
   #scheduleForm.dc-layout-a .vehicle-maintenance-section .maintenance-notify-field.form-field > .maintenance-notify-dropdown.dc-source,
   #editScheduleForm.dc-choices #editVehicleMaintenanceBlock .maintenance-notify-field.form-field > .maintenance-notify-dropdown.dc-source{display:none!important}
 }
+
+/* Desktop field Plan A, with the original mobile form and list unchanged. */
+.dc-field-table-wrap{display:none}
+@media (min-width:769px) and (pointer:fine) {
+  .pa-modal:has(:is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices) > .modal-panel{width:min(1000px,calc(100vw - 48px))!important;max-width:none!important;max-height:94vh!important;padding:0 20px!important;overflow-y:auto!important}
+  .pa-modal:has(:is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices) .modal-header{position:sticky!important;top:0;background:white;z-index:5;padding:12px 0!important;margin:0!important;border-bottom:1px solid #e3e6ef}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px 16px!important;padding:12px 0 0!important;align-items:start!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices :is(.field-location-box,.field-purpose-box,.field-special-box,.field-items-grid,.field-next-box,.field-staff-dropdown-box){grid-column:1/-1!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0!important;min-width:0!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices :is(.field-location-box,.field-items-grid,.field-next-box){border-top:1px solid #e4e7ef!important;padding-top:9px!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .field-location-box{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px 16px!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .field-items-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px 12px!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .field-items-grid > .field-title{grid-column:1/-1!important;margin:0!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .field-items-grid > label{grid-column:auto!important;grid-row:auto!important;margin:0!important;min-width:0!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .field-next-box .compact-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px 16px!important;margin:4px 0 0!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices :is(.field-purpose-check-list,.field-special-expanded-list){display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-start!important;gap:5px!important;padding:0!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices :is(.field-purpose-check,.field-special-expanded-list .field-special-check).dc-quick-label{display:inline-flex!important;width:auto!important;min-width:0!important;height:auto!important;min-height:34px!important;padding:6px 10px!important;border-radius:6px!important;border:1px solid #d9deeb!important;background:white!important;color:#303b58!important;font-size:13px!important;font-weight:600!important;justify-content:center!important;gap:5px!important;flex:0 1 auto!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices :is(.field-purpose-check,.field-special-expanded-list .field-special-check).dc-quick-label:has(input:checked){background:#eeefff!important;border-color:#9699ed!important;color:#454ac4!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .field-purpose-check-other:has(input:checked){flex:1 1 250px!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .field-purpose-other-row input{border-radius:6px!important;font-size:13px!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .dc-quick-label > input[type=checkbox]{position:absolute!important;width:1px!important;height:1px!important;min-width:0!important;min-height:0!important;opacity:0!important;pointer-events:none!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .field-title{font-size:13px!important;line-height:18px!important;margin:0 0 5px!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices label:not(.hidden){font-size:13px!important;min-width:0!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices label > :is(input:not([type=checkbox]):not([type=radio]),select),:is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .dc-trigger{height:34px!important;min-height:34px!important;box-sizing:border-box!important;border-radius:6px!important;font-size:13px!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .dc-source{display:none!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices [hidden],:is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .hidden{display:none!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .modal-actions{position:sticky!important;bottom:0;background:white;z-index:4;border-top:1px solid #e4e7ef;padding:10px 0!important;margin:0!important}
+  .dc-field-table-wrap{display:block;overflow-x:auto;border:1px solid #dbe2ee;border-radius:10px;background:#fff}
+  .dc-field-table-wrap + .field-detail-list{display:none!important}
+  .dc-field-table{width:100%;border-collapse:collapse;min-width:760px;text-align:left;font-size:13px;color:#303b58;table-layout:auto}
+  .dc-field-table thead th{background:#f1f3f8;font-weight:700;padding:10px 12px;white-space:nowrap;border-bottom:1px solid #dbe2ee}
+  .dc-field-table td{padding:9px 12px;vertical-align:middle;border-bottom:1px solid #edf0f5;line-height:1.45;background:white}
+  .dc-field-table tr:last-child td{border-bottom:0}
+  .dc-field-table tr:hover td{background:#f8f9fc}
+  .dc-field-table td:first-child,.dc-field-table td:nth-last-child(-n+2){white-space:nowrap}
+  .dc-field-table td:nth-child(4){min-width:200px;max-width:520px;overflow-wrap:anywhere}
+  .dc-field-table td small{display:block;color:#68748a;font-size:12px;margin-top:3px}
+  .dc-field-table td .field-detail-badges{margin-top:4px}
+  .dc-field-table td .field-detail-result{white-space:normal}
+  .dc-field-status{display:inline-block;padding:3px 8px;border-radius:5px;font-size:12px;font-weight:650;white-space:nowrap}
+  .dc-field-status.is-done{background:#eef0f3;color:#667184}
+  .dc-field-status.is-active{background:#eef0ff;color:#5055d1}
+  .dc-field-status.is-cancelled{background:#f3e8e9;color:#a34950}
+  #fieldDetailFilterForm.field-detail-filter{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.6fr) auto!important;align-items:end!important;gap:8px!important;background:#fff!important;border:1px solid #dbe2ee!important;padding:10px!important;border-radius:10px!important;margin-bottom:12px!important}
+  #fieldDetailFilterForm.field-detail-filter > *{min-width:0!important;margin:0!important}
+  #fieldDetailFilterForm :is(input,select){width:100%!important;min-width:0!important;min-height:34px!important;height:34px!important;font-size:13px!important}
+  #fieldDetailFilterForm > button{width:auto!important;height:34px!important;min-height:34px!important;white-space:nowrap}
+  .field-detail-summary{margin-bottom:12px!important}
+}
+@media (min-width:769px) and (pointer:fine) {
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices :is(.field-mode-time-box,.schedule-mode-box){background:transparent!important;border:0!important;border-radius:0!important;margin:0!important;padding:0!important;box-shadow:none!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices :is(.field-mode-time-grid,.schedule-mode-box .inner-grid){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px 16px!important;margin:0!important}
+  #fieldScheduleForm.dc-choices .field-mode-time-grid > label:has(.field-single-time-row){grid-column:1/-1!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices :is(.field-location-box,.field-next-box) label{min-height:0!important;height:auto!important;padding:0!important;margin:0!important;gap:4px!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .field-next-type-field{background:transparent!important;border:0!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .field-quick-label span,
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices .dc-quick-label span{font-size:13px!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices textarea[name="description"]{min-height:66px!important;height:66px!important;border-radius:6px!important;font-size:13px!important}
+  :is(#fieldScheduleForm,#editFieldScheduleForm).dc-choices label > select:not(.dc-source),#fieldDetailFilterForm :is(input,select){padding:5px 9px!important;line-height:22px!important;box-sizing:border-box!important}
+  #fieldDetailFilterForm label{font-size:13px!important;line-height:18px!important;gap:4px!important}
+  .field-detail-summary .summary-card{padding:10px 12px!important;min-height:64px!important}
+}

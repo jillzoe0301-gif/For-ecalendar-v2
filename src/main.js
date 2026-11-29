@@ -9924,12 +9924,44 @@ function renderFieldDetailActionButtons(row = {}) {
   return `<button class="small-secondary-btn" data-view-schedule="${scheduleId}">查看</button>`
 }
 
+function renderDesktopFieldDetailTable(rows) {
+  return `
+    <div class="dc-field-table-wrap">
+      <table class="dc-field-table">
+        <thead><tr><th>日期</th><th>外務人員</th><th>目的</th><th>地點 / 地址</th><th>指派者</th><th>狀態</th><th>操作</th></tr></thead>
+        <tbody>
+          ${rows.map(row => {
+            const result = getFieldResultFromRow(row)
+            const people = getSchedulePeopleDisplayConfig(row, 'field-detail')
+            const reminders = getFieldSpecialRemindersFromRow(row)
+            const purpose = row.sub_type || row.schedule_type || '外務'
+            const title = sanitizeRepeatedTypeTitle(purpose, row.title || '-')
+            const location = row.location_name || '-'
+            const time = getCardTimeText(row)
+            return `<tr class="dc-field-table-row ${result ? 'has-result' : ''}">
+              <td><strong>${escapeHtml(row.start_date || '-')}</strong>${time ? `<small>${escapeHtml(time)}</small>` : ''}</td>
+              <td>${escapeHtml(people.assigneeText || '-')}</td>
+              <td><strong>${escapeHtml(purpose)}</strong>${reminders.length ? `<div class="field-detail-badges">${reminders.map(item => `<span class="field-special-badge">${renderFieldSpecialReminderIcon(item)} ${escapeHtml(getFieldSpecialReminderDisplay(item))}</span>`).join('')}</div>` : ''}</td>
+              <td><strong>${escapeHtml(location)}</strong>${title && title !== '-' && title !== location ? `<small>${escapeHtml(title)}</small>` : ''}
+                ${row.address ? `<small class="copyable-address-text field-detail-address-copy" data-copy-card-address="${escapeHtml(row.address)}" title="點擊複製地址">${escapeHtml(row.address)}</small>` : ''}
+                ${result ? `<div class="field-detail-result">${renderFieldResultReminder(row)}</div>` : ''}</td>
+              <td>${people.showCreator && people.creatorText ? escapeHtml(people.creatorText) : '—'}</td>
+              <td><span class="dc-field-status ${row.status === '已完成' ? 'is-done' : row.status === '取消' ? 'is-cancelled' : 'is-active'}">${escapeHtml(getScheduleStatusLabel(row))}</span></td>
+              <td>${renderFieldDetailActionButtons(row)}</td>
+            </tr>`
+          }).join('')}
+        </tbody>
+      </table>
+    </div>`
+}
+
 function renderFieldDetailList(rows) {
   if (!rows.length) {
     return `<div class="empty-state">目前沒有符合條件的外務明細。</div>`
   }
 
   return `
+    ${renderDesktopFieldDetailTable(rows)}
     <div class="field-detail-list">
       ${rows.map(row => {
         const result = getFieldResultFromRow(row)
