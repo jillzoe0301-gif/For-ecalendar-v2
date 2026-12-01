@@ -2428,14 +2428,11 @@ let meetingWeekOffset = 0
 let meetingDisplayMonth = ''
 let meetingCalendarViewMode = '週檢視'
 let mobileMeetingRoomFilter = []
-let fieldDetailFilters = {
-  staffId: '全部',
-  location: '',
-  purpose: '全部',
-  status: '全部',
-  startDate: '',
-  endDate: ''
+function defaultFieldDetailFilters() {
+  const today = todayString()
+  return { year: today.slice(0, 4), month: today.slice(5, 7), staffId: '全部', location: '', purpose: '全部', status: '全部' }
 }
+let fieldDetailFilters = defaultFieldDetailFilters()
 let incidentFilters = {
   staffId: '全部',
   status: '全部',
@@ -5776,6 +5773,14 @@ function getFieldScheduleLoadOptions() {
   return getRangeOptionsFromDates(getFieldCalendarDates(), `field-${fieldCalendarViewMode || 'calendar'}`)
 }
 
+function getFieldDetailLoadOptions() {
+  const { year, month } = fieldDetailFilters
+  if (!year) return { scope: 'field-detail-all-years' }
+  if (!month) return { scope: 'field-detail-year', dateStart: year + '-01-01', dateEnd: year + '-12-31' }
+  const range = getSelectedYearMonthRange(year, month)
+  return { scope: 'field-detail-month', dateStart: range.start, dateEnd: range.end }
+}
+
 function getMeetingScheduleLoadOptions() {
   return getRangeOptionsFromDates(getMeetingCalendarDates(), `meeting-${meetingCalendarViewMode || 'calendar'}`)
 }
@@ -5814,7 +5819,8 @@ function getServiceRecordScheduleLoadOptions() {
 
 function getScheduleLoadOptionsForPage(pageKey = currentPage) {
   if (pageKey === 'scheduleOverview') return getOverviewScheduleLoadOptions()
-  if (pageKey === 'fieldSchedule' || pageKey === 'fieldDetail') return getFieldScheduleLoadOptions()
+  if (pageKey === 'fieldSchedule') return getFieldScheduleLoadOptions()
+  if (pageKey === 'fieldDetail') return getFieldDetailLoadOptions()
   if (pageKey === 'meetingRoom') return getMeetingScheduleLoadOptions()
   if (pageKey === 'personalSchedule' || pageKey === 'assignedTracking') return getPersonalPageScheduleLoadOptions(pageKey)
   if (pageKey === 'search') return getSearchScheduleLoadOptions()
@@ -7091,10 +7097,9 @@ async function loadStaff() {
 
 async function fetchScheduleRowsPaged(buildQuery, requestSeq) {
   const pageSize = 1000
-  const maxRows = 20000
   const rows = []
 
-  for (let from = 0; from < maxRows; from += pageSize) {
+  for (let from = 0; ; from += pageSize) {
     if (requestSeq !== scheduleLoadRequestSeq) return null
 
     const to = from + pageSize - 1
@@ -7162,6 +7167,7 @@ async function readSchedules(options, requestSeq, signal) {
     return query
       .order('start_date', { ascending: true })
       .order('start_time', { ascending: true })
+      .order('schedule_id', { ascending: true })
       .range(from, to)
       .abortSignal(signal)
   }
@@ -8621,15 +8627,8 @@ function renderApp() {
   const resetFieldDetailFilterBtn = document.querySelector('#resetFieldDetailFilterBtn')
   if (resetFieldDetailFilterBtn) {
     resetFieldDetailFilterBtn.addEventListener('click', () => {
-      fieldDetailFilters = {
-        staffId: '全部',
-        location: '',
-        purpose: '全部',
-        status: '全部',
-        startDate: '',
-        endDate: ''
-      }
-      renderApp()
+      fieldDetailFilters = defaultFieldDetailFilters()
+      renderAppAndEnsurePageData('fieldDetail')
     })
   }
 
@@ -8637,16 +8636,19 @@ function renderApp() {
   if (fieldDetailFilterForm) {
     fieldDetailFilterForm.addEventListener('submit', event => {
       event.preventDefault()
-      const form = new FormData(event.target)
+      const form = new FormData(fieldDetailFilterForm)
       fieldDetailFilters = {
         staffId: form.get('staffId') || '全部',
         location: form.get('location') || '',
         purpose: form.get('purpose') || '全部',
         status: form.get('status') || '全部',
-        startDate: form.get('startDate') || '',
-        endDate: form.get('endDate') || ''
+        year: form.get('year') || '',
+        month: form.get('month') || ''
       }
-      renderApp()
+      renderAppAndEnsurePageData('fieldDetail')
+    })
+    fieldDetailFilterForm.addEventListener('change', event => {
+      if (event.target.matches('select[name="year"], select[name="month"]')) fieldDetailFilterForm.requestSubmit()
     })
   }
 
@@ -9989,8 +9991,9 @@ function getFieldDetailRows() {
     .filter(row => !isFieldDayReminderSchedule(row))
     .filter(row => {
       if (fieldDetailFilters.status !== '全部' && row.status !== fieldDetailFilters.status) return false
-      if (fieldDetailFilters.startDate && row.start_date < fieldDetailFilters.startDate) return false
-      if (fieldDetailFilters.endDate && row.start_date > fieldDetailFilters.endDate) return false
+      const date = String(row.start_date || '')
+      if (fieldDetailFilters.year && date.slice(0, 4) !== fieldDetailFilters.year) return false
+      if (fieldDetailFilters.month && date.slice(5, 7) !== fieldDetailFilters.month) return false
 
       if (fieldDetailFilters.staffId !== '全部') {
         if (!scheduleBelongsToStaff(row, fieldDetailFilters.staffId)) return false
@@ -10028,7 +10031,7 @@ function renderFieldDetailPage() {
     <div class="page-toolbar">
       <div>
         <h3>外務明細</h3>
-        <p class="muted">外務清單｜可依日期、人員、地點、目的與狀態篩選。</p>
+        <p class="muted">外務清單｜可依年份、月份、人員、地點、目的與狀態篩選。</p>
       </div>
       <div class="toolbar-actions">
         <button class="secondary-btn" id="resetFieldDetailFilterBtn">清除條件</button>
@@ -10041,13 +10044,13 @@ function renderFieldDetailPage() {
 
     <form id="fieldDetailFilterForm" class="field-detail-filter">
       <label>
-        起日
-        <input name="startDate" type="date" value="${fieldDetailFilters.startDate}">
+        年份
+        <select name="year"><option value="">全部年份</option>${getReportYearOptions(fieldDetailFilters.year)}</select>
       </label>
 
       <label>
-        迄日
-        <input name="endDate" type="date" value="${fieldDetailFilters.endDate}">
+        月份
+        <select name="month"><option value="">全部月份</option>${getReportMonthOptions(fieldDetailFilters.month)}</select>
       </label>
 
       <label>
@@ -13226,7 +13229,7 @@ function getMonthFirstDay(dateText = todayString()) {
 function getMonthLastDay(dateText = todayString()) {
   const year = Number(dateText.slice(0, 4))
   const month = Number(dateText.slice(5, 7))
-  return new Date(year, month, 0).toISOString().slice(0, 10)
+  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
 }
 
 function getStatsDateRange() {
