@@ -7630,11 +7630,15 @@ function renderApp() {
       else if (target?.matches?.('select[name="viewMode"], select[name="sortBy"], select[name="sortDir"]')) overviewFilterOpenPanel = ''
 
       const form = new FormData(overviewFilterForm)
+      const departments = form.getAll('departments')
+      const staffIds = [...overviewFilterForm.querySelectorAll('input[name="staffIds"]:checked:not(:disabled)')]
+        .filter(input => !departments.length || departments.includes(input.closest('label')?.dataset.choiceDepartment))
+        .map(input => input.value)
       overviewDisplayMonth = normalizeMonthValue(form.get('overviewMonth') || overviewDisplayMonth || getCurrentMonthValue())
       overviewFilters = normalizeOverviewFilters({
         viewMode: form.get('viewMode') || '個人當週',
-        departments: form.getAll('departments'),
-        staffIds: form.getAll('staffIds'),
+        departments,
+        staffIds,
         sortBy: form.get('sortBy') || 'display_order',
         sortDir: form.get('sortDir') || 'asc'
       })

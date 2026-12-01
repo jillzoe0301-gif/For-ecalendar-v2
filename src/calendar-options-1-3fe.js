@@ -672,10 +672,13 @@ function updateMobileFilterSheet(panel,isMobile){
  const existing=mobileSheets.get(panel);
  if(!isMobile){if(existing){existing.restore();mobileSheets.delete(panel);}if(activeSheet?.id===panel.id)activeSheet=null;return;}
  if(existing||!actions)return;
+ const live=panel.id==='overviewFilterForm';
  const section=panel.id==='meetingRoomFilterForm'?'會議室':panel.id==='fieldScheduleFilterForm'?'外務人員':'人員';
  const dialog=document.createElement('dialog');dialog.className='overview-sheet-dialog mobile-filter-sheet';
  dialog.setAttribute('aria-label','篩選條件');
  dialog.innerHTML='<div class="mobile-filter-head"><strong>篩選條件</strong><button type="button" data-filter-close aria-label="關閉">×</button></div><div class="mobile-filter-scroll"></div><div class="mobile-filter-footer"><button type="button" data-filter-reset>重設</button><button type="button" data-filter-apply>套用</button></div>';
+ const apply=dialog.querySelector('[data-filter-apply]');
+ if(live)apply.remove();
  panel.before(dialog);dialog.querySelector('.mobile-filter-scroll').append(panel);
  panel.classList.add('mobile-filter-draft');
  const launch=document.createElement('button');launch.type='button';launch.className='overview-sheet-launch mobile-filter-launch';launch.setAttribute('aria-haspopup','dialog');launch.setAttribute('aria-expanded','false');actions.prepend(launch);
@@ -705,9 +708,13 @@ function updateMobileFilterSheet(panel,isMobile){
   if(count)count.textContent=personal?'個人模式':n?'已選 '+n+(section==='會議室'?' 間':' 人'):'全部 '+allowed.size+(section==='會議室'?' 間':' 人');
   if(allBtn)allBtn.disabled=personal||!shown.size;if(clearBtn)clearBtn.disabled=personal;
   if(search)search.disabled=personal;
-  dialog.querySelector('[data-filter-apply]').textContent='套用'+(personal?'':n?'（'+n+(section==='會議室'?'間':'人')+'）':'（全部）');
+  if(!live)apply.textContent='套用'+(personal?'':n?'（'+n+(section==='會議室'?'間':'人')+'）':'（全部）');
   for(const select of panel.querySelectorAll('select'))select.parentElement.querySelectorAll('[data-filter-option]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filterOption===select.value)));
   if(dialog.open)activeSheet={id:panel.id,values:new Map(controls.map(el=>[controlKey(el),el.type==='checkbox'?el.checked:el.value])),search:search?.value||'',scroll:dialog.querySelector('.mobile-filter-scroll').scrollTop};
+ }
+ function selectionChanged(clearOutside=false){
+  update(clearOutside);
+  if(live){close(true);panel.requestSubmit();}
  }
  for(const details of panel.querySelectorAll('.compact-multi-select')){
   const originalOpen=details.open;details.open=true;changes.push(()=>{details.open=originalOpen;});
@@ -719,19 +726,19 @@ function updateMobileFilterSheet(panel,isMobile){
   heading.append(create('strong','',department?'部門':section));
   if(!department){
    count=create('small','mobile-filter-count');heading.append(count);
-   allBtn=create('button','mobile-filter-link','全選');allBtn.type='button';allBtn.onclick=()=>{visible().forEach(e=>e.checked=true);update();};
-   clearBtn=create('button','mobile-filter-link','清除');clearBtn.type='button';clearBtn.title='清除勾選（未勾選代表不限範圍）';clearBtn.onclick=()=>{staffInputs.forEach(e=>e.checked=false);update();};
+   allBtn=create('button','mobile-filter-link','全選');allBtn.type='button';allBtn.onclick=()=>{visible().forEach(e=>e.checked=true);selectionChanged();};
+   clearBtn=create('button','mobile-filter-link','清除');clearBtn.type='button';clearBtn.title='清除勾選（未勾選代表不限範圍）';clearBtn.onclick=()=>{staffInputs.forEach(e=>e.checked=false);selectionChanged();};
    heading.append(allBtn,clearBtn);
    search=create('input','mobile-filter-search');search.type='search';search.placeholder=section==='會議室'?'搜尋會議室':'搜尋姓名';search.setAttribute('aria-label',search.placeholder);search.autocomplete='off';search.addEventListener('input',()=>update());
   }
   details.insertBefore(heading,checkPanel);if(search&&!department){details.insertBefore(search,checkPanel);const hint=create('small','mobile-filter-selection-hint','未勾選代表不限範圍');details.insertBefore(hint,checkPanel);}
-  if(department){deptAll=create('button','mobile-filter-dept-all','全部');deptAll.type='button';deptAll.onclick=()=>{depInputs.forEach(e=>e.checked=false);update(true);};checkPanel.prepend(deptAll);}
+  if(department){deptAll=create('button','mobile-filter-dept-all','全部');deptAll.type='button';deptAll.onclick=()=>{depInputs.forEach(e=>e.checked=false);selectionChanged(true);};checkPanel.prepend(deptAll);}
   checkPanel.classList.add(department?'mobile-dept-grid':'mobile-person-grid');changes.push(()=>checkPanel.classList.remove('mobile-dept-grid','mobile-person-grid'));
  }
  for(const select of panel.querySelectorAll('select')){
   select.classList.add('overview-sheet-native');changes.push(()=>select.classList.remove('overview-sheet-native'));
   const group=create('div','overview-sheet-choices mobile-filter-choices');group.setAttribute('role','group');group.setAttribute('aria-label',clean(select.parentElement.querySelector('.compact-field-label')?.textContent));
-  for(const opt of select.options){const b=create('button','',''+opt.textContent.trim());b.type='button';b.dataset.filterOption=opt.value;b.onclick=e=>{e.preventDefault();select.value=opt.value;update();};group.append(b);}
+  for(const opt of select.options){const b=create('button','',''+opt.textContent.trim());b.type='button';b.dataset.filterOption=opt.value;b.onclick=e=>{e.preventDefault();select.value=opt.value;selectionChanged();};group.append(b);}
   select.after(group);
  }
  const dirty=()=>{controls.forEach((el,i)=>{if(el.type==='checkbox')el.checked=defaults[i];else el.value=defaults[i];});if(search)search.value='';update();};
@@ -744,15 +751,15 @@ function updateMobileFilterSheet(panel,isMobile){
   dialog.showModal();launch.setAttribute('aria-expanded','true');update();
  }
  panel.addEventListener('change',onChange);
- function onChange(e){if(e.target.type==='checkbox')update(depInputs.includes(e.target));}
+ function onChange(e){if(e.target.type==='checkbox')selectionChanged(depInputs.includes(e.target));}
  launch.onclick=()=>open();
  dialog.querySelector('[data-filter-close]').onclick=()=>close();
  dialog.querySelector('[data-filter-reset]').onclick=()=>{
   depInputs.forEach(e=>e.checked=false);staffInputs.forEach(e=>e.checked=false);
   panel.querySelectorAll('select').forEach(el=>{if(/sort/i.test(el.name))el.value=el.options[0]?.value||'';});
-  if(search)search.value='';update();
+  if(search)search.value='';selectionChanged();
  };
- dialog.querySelector('[data-filter-apply]').onclick=()=>{update(true);close(true);panel.requestSubmit();};
+ apply.onclick=()=>{update(true);close(true);panel.requestSubmit();};
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const r=dialog.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)close();});
  launch.textContent='篩選'+(staffInputs.filter(e=>e.checked).length?' ('+staffInputs.filter(e=>e.checked).length+')':'');

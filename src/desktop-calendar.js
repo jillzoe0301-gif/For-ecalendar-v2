@@ -45,9 +45,9 @@ function popup(anchor, host, title, build, compact=false) {
 function search(panel, placeholder, onChange){
   const input=el('input','dc-search');input.type='search';input.placeholder=placeholder;input.setAttribute('aria-label',placeholder);input.autocomplete='off';input.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};input.oninput=()=>onChange(input.value.trim().toLowerCase());panel.append(input)
 }
-function multi(anchor,host,source,title,{overview=false,group=false,extra=false,staffDepartment=()=>''}={}){
+function multi(anchor,host,source,title,{overview=false,group=false,extra=false,staffDepartment=()=>'',searchText='',scrollTop=0,focusedValue}={}){
   const all=[...source.querySelectorAll('input[type=checkbox]')]
-  const selected=new Set(all.filter(i=>i.checked));let query=''
+  const selected=new Set(all.filter(i=>i.checked));let query=searchText.trim().toLowerCase()
   popup(anchor,host,title,(panel,dismiss)=>{
     const list=el('div','dc-options dc-multi-options'),foot=el('div','dc-popup-actions dc-multi-footer')
     if(extra) list.classList.add('dc-options-grid')
@@ -63,19 +63,41 @@ function multi(anchor,host,source,title,{overview=false,group=false,extra=false,
         const dept=group?(departments.get(input.value)||'其他人員'):''
         if(dept&&dept!==previous){list.append(el('div','dc-option-heading',dept));previous=dept}
         const row=button(name(input),'dc-option');row.setAttribute('aria-pressed',String(selected.has(input)));row.disabled=input.disabled
-        row.onclick=()=>{selected.has(input)?selected.delete(input):selected.add(input);draw()}
+        row.dataset.optionValue=input.value
+        row.onclick=()=>{selected.has(input)?selected.delete(input):selected.add(input);selectionChanged(input.value)}
         list.append(row)
       }
       if(!list.children.length)list.append(el('p','dc-count','沒有符合的選項'))
       count.textContent=selected.size+(extra||title.includes('部門')?' 項':' 位')
     }
     search(panel,extra?'搜尋附加行程':title.includes('部門')?'搜尋部門':'搜尋姓名',v=>{query=v;draw()})
-    allBtn.onclick=()=>{visible().filter(i=>!i.disabled).forEach(i=>selected.add(i));draw()}
-    clear.onclick=()=>{all.filter(i=>!i.disabled).forEach(i=>selected.delete(i));draw()}
-    foot.append(allBtn,clear,count,apply);panel.append(list,foot);draw()
+    allBtn.onclick=()=>{visible().filter(i=>!i.disabled).forEach(i=>selected.add(i));selectionChanged()}
+    clear.onclick=()=>{all.filter(i=>!i.disabled).forEach(i=>selected.delete(i));selectionChanged()}
+    foot.append(allBtn,clear,count)
+    if(!overview)foot.append(apply)
+    panel.append(list,foot)
+    const searchInput=panel.querySelector('input[type=search]')
+    searchInput.value=searchText
+    draw()
+    list.scrollTop=scrollTop
+    function selectionChanged(value){
+      if(!overview){draw();return}
+      for(const input of all)if(!input.disabled)input.checked=selected.has(input)
+      const panelName=source.dataset.overviewFilterPanel
+      const restore={overview,group,searchText:searchInput.value,scrollTop:list.scrollTop,focusedValue:value}
+      dismiss()
+      host.dataset.desktopFilterApply='1'
+      host.requestSubmit()
+      const form=document.getElementById(host.id)
+      const details=form?.querySelector(`[data-overview-filter-panel="${panelName}"]`)
+      if(details && desktop())multi(details.querySelector('summary'),form,details,title,restore)
+    }
+    if(overview && focusedValue!==undefined)queueMicrotask(()=>{
+      list.querySelector(`[data-option-value="${CSS.escape(focusedValue)}"]`)?.focus({preventScroll:true})
+    })
     apply.onclick=()=>{
-      if(overview){for(const i of all)if(!i.disabled)i.checked=selected.has(i);dismiss();const form=source.closest('form');form.dataset.desktopFilterApply='1';form.requestSubmit()}
-      else {for(const i of all)if(!i.disabled&&i.checked!==selected.has(i)){i.checked=selected.has(i);change(i)}dismiss()}
+      for(const i of all)if(!i.disabled&&i.checked!==selected.has(i)){i.checked=selected.has(i);change(i)}
+      dismiss()
     }
   },group)
 }
