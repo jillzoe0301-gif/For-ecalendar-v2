@@ -7733,6 +7733,26 @@ function renderApp() {
     })
   }
 
+  document.querySelectorAll('[data-overview-translator-department]').forEach(button => {
+    button.addEventListener('click', () => {
+      const department = button.dataset.overviewTranslatorDepartment
+      const staffIds = getDepartmentTranslatorIds(department)
+      if (!staffIds.length) return
+      const monthView = ['個人當月', '月份顯示'].includes(getOverviewViewMode())
+      overviewFilters = normalizeOverviewFilters({
+        ...overviewFilters,
+        viewMode: monthView ? '月份顯示' : '全部行程',
+        departments: [department],
+        staffIds
+      })
+      overviewQuickGroups = normalizeOverviewQuickGroups({ ...overviewQuickGroups, activeId: 'all' })
+      saveOverviewFiltersPreference()
+      saveOverviewQuickGroupsLocalPreference(overviewQuickGroups)
+      saveOverviewStatePreference()
+      renderAppAndEnsurePageData('scheduleOverview')
+    })
+  })
+
   const prevWeekBtn = document.querySelector('#prevWeekBtn')
   if (prevWeekBtn) {
     prevWeekBtn.addEventListener('click', () => {
@@ -19474,6 +19494,24 @@ function getOverviewAllTranslatorWeekStaffIds() {
   return getAllTranslatorPoolStaffIds()
 }
 
+function getDepartmentTranslatorIds(department) {
+  return getAllTranslatorPoolStaffRows()
+    .filter(staff => normalizeOverviewDepartmentText(staff.department_name) === department)
+    .map(staff => staff.staff_id)
+}
+
+function renderDepartmentTranslatorShortcuts() {
+  const departments = normalizeOverviewFilterList(overviewFilters.departments)
+  const selected = new Set(normalizeOverviewFilterList(overviewFilters.staffIds))
+  return [['營運一部', '一部翻譯'], ['營運二部', '二部翻譯']].map(([department, label]) => {
+    const ids = getDepartmentTranslatorIds(department)
+    const active = !getOverviewViewMode().startsWith('個人') && departments.length === 1
+      && departments[0] === department && ids.length > 0
+      && selected.size === ids.length && ids.every(id => selected.has(id))
+    return `<button type="button" class="${active ? 'primary-btn' : 'secondary-btn'}" data-overview-translator-department="${department}" aria-pressed="${active}" ${ids.length ? '' : 'disabled title="目前沒有可顯示的部門翻譯"'}>${label}</button>`
+  }).join('')
+}
+
 function isOverviewAllTranslatorWeekMode() {
   if (getOverviewViewMode() !== '全部行程' || overviewWeekOffset !== 0) return false
   if (normalizeOverviewFilterList(overviewFilters.departments).length) return false
@@ -24083,6 +24121,7 @@ function renderScheduleOverview() {
       <div class="toolbar-actions overview-toolbar-actions">
         <button class="${isPersonalWeekMode ? 'primary-btn' : 'secondary-btn'} personal-week-shortcut-btn" id="personalWeekBtn">個人當週行程</button>
         <button class="${isAllTranslatorWeekMode ? 'primary-btn' : 'secondary-btn'} translator-week-shortcut-btn" id="allTranslatorWeekBtn">全部翻譯當週行程</button>
+        ${renderDepartmentTranslatorShortcuts()}
         ${renderToolbarMonthInput('overviewMonthToolbarInput', getOverviewActiveMonth())}
         ${showWeekNav ? `
           <button class="secondary-btn" id="prevWeekBtn">${isMonthMode ? '上一月' : '上一週'}</button>

@@ -619,6 +619,7 @@ function updateMobileCalendarToolbar(){
  if(kind==='overview'){
   const personal=toolbar.querySelector('#personalWeekBtn'),all=toolbar.querySelector('#allTranslatorWeekBtn');
   move(personal,scope);move(all,scope);shorten(personal,'個人當週');shorten(all,'全部翻譯');
+  toolbar.querySelectorAll('[data-overview-translator-department]').forEach(button=>move(button,scope));
  }else{
   const select=toolbar.querySelector('.toolbar-view-control select');
   if(select){for(const opt of select.options){const b=document.createElement('button');b.type='button';b.textContent=opt.textContent;b.setAttribute('aria-pressed',String(opt.value===select.value));b.onclick=()=>{if(select.value!==opt.value){select.value=opt.value;select.dispatchEvent(new Event('change',{bubbles:true}));}};scope.append(b);}}
