@@ -26564,15 +26564,14 @@ function renderScheduleMobileDetail(row, values) {
   // Detached department fragments can also be historical free text. Collapse repeats only in the detail view.
   const departments = new Set([row.department_name, ...getManagedUserDepartmentOptions(), ...staffList.map(person => person.department_name)])
   const remainingNotes = remainingParts.filter((text, index) => text !== remainingParts[index - 1] || !departments.has(text)).join('\n')
-  const other = line('類別', cat) + line('建立者', creator) +
+  const other = line('類別', cat) +
     (card.showCreator ? line('指派者', distinct(card.creatorText, creator)) : '') +
-    (!maintenance ? line('公務車', row.car_no) : '') +
     (remainingNotes ? line('備註／紀錄', remainingNotes) : '') +
     (type === '返台提醒' && clean(content) ? line('原始紀錄', content) : '') +
     (!row.need_service_record && row.category === '服務行程' ? line('服務紀錄單', '不需繳交') : '') +
     paragraph(permission)
   const dateRow = date || formatScheduleDetailDate(occurrenceDate)
-  return `<div class="sd-mobile-detail"><section class="sd-head"><div class="sd-title-row"><h3>${escapeHtml(title)}</h3><span class="sd-status sd-${tone}">${escapeHtml(status)}</span></div><div class="sd-head-meta">${line('日期', dateRow)}${occurrenceDate && occurrenceDate !== row.start_date ? line('查看日期', formatScheduleDetailDate(occurrenceDate)) : ''}${line('時間', formatScheduleDetailTime(row))}${line(meeting ? '預約人' : '執行人員', (people.showAssignee || meeting || field) ? assignee : '')}</div></section>
+  return `<div class="sd-mobile-detail"><section class="sd-head"><div class="sd-title-row"><h3>${escapeHtml(title)}</h3><span class="sd-status sd-${tone}">${escapeHtml(status)}</span></div><div class="sd-head-meta">${line('日期', dateRow)}${occurrenceDate && occurrenceDate !== row.start_date ? line('查看日期', formatScheduleDetailDate(occurrenceDate)) : ''}${line('時間', formatScheduleDetailTime(row))}${line(meeting ? '預約人' : '執行人員', (people.showAssignee || meeting || field) ? assignee : '')}${line('建立者', creator)}</div></section>
     ${sections.filter(Boolean).join('')}
     ${other ? `<details class="sd-other"><summary>其他紀錄資訊</summary><div class="sd-section-body">${other}</div></details>` : ''}</div>`
 }
@@ -26645,7 +26644,6 @@ function openScheduleDetail(scheduleId, occurrenceDate = '') {
           <div><span>建立者</span><strong>${escapeHtml(detailCreatorText)}</strong></div>
           ${isMeetingRoomSchedule(row) ? `<div><span>參與部門 / 人員</span><strong>${escapeHtml(getMeetingParticipantSummary(row) || '-')}</strong></div>` : ''}
           ${detailCardDisplayConfig.showCreator && detailCardDisplayConfig.creatorText ? `<div><span>指派者</span><strong>${escapeHtml(detailCardDisplayConfig.creatorText)}</strong></div>` : ''}
-          <div><span>公務車</span><strong>${escapeHtml(row.car_no || '-')}</strong></div>
           <div class="span-2 mobile-detail-priority-duplicate"><span>標題 / 辦理內容</span><strong class="schedule-detail-text-preserve">${escapeHtml(row.title)}</strong></div>
           ${showCustomerDetail ? `<div class="span-2"><span>區域 / 客戶</span><strong>${escapeHtml(row.customer_name || '-')}</strong></div>` : ''}
           ${showLocationDetail ? `<div class="span-2"><span>地點</span><strong>${escapeHtml(row.location_name || '-')}</strong></div>` : ''}
