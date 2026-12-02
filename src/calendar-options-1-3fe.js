@@ -698,7 +698,7 @@ function updateMobileCalendarToolbar(){
   const strip=make('mobile-calendar-week-strip',root);strip.setAttribute('aria-label','當週日期');
   dates.forEach((date,i)=>{
    const day=document.createElement('div');day.className='mobile-calendar-day'+(i>=5?' is-weekend':'')+(date===root.dataset.calendarToday?' is-current':'');
-   const weekday=['一','二','三','四','五','六','日'][i];const hasHoliday=getHolidayEntries(date).length>0;
+   const weekday=['一','二','三','四','五','六','日'][i];const hasHoliday=getHolidayEntries(date).some(entry=>entry.code==='tw');
    day.setAttribute('aria-label',date+' 星期'+weekday+(hasHoliday?'，國定假日，點擊查看':''));
    const label=document.createElement('span');label.textContent=weekday+(hasHoliday?' · 假日':'');
    const number=document.createElement('strong');number.textContent=String(Number(date.slice(8)));
