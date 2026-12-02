@@ -2,6 +2,23 @@ import { getHolidayEntries } from './holiday-calendar.js';
 // Presentation-only enhancement. Original handlers and data storage remain untouched.
 const mobile = matchMedia('(max-width: 768px), (pointer: coarse)');
 const css = `
+#app .mobile-calendar-b .mobile-field-scope-row {
+ display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:10px;
+}
+#app .mobile-field-scope-row > span {
+ font-size:13px; font-weight:600; color:#59627d; white-space:nowrap;
+}
+#app .mobile-field-scope-row > .field-calendar-scope {
+ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px; margin:0;
+ padding:2px; background:#eeeffa; border-radius:10px;
+}
+html body:not(.force-desktop-mode) #app .mobile-calendar-b .field-calendar-scope button {
+ width:100% !important; min-height:44px !important; padding:4px 6px !important;
+ border:1px solid transparent !important; background:transparent !important; color:#515a78 !important; box-shadow:none !important;
+}
+html body:not(.force-desktop-mode) #app .mobile-calendar-b .field-calendar-scope button[aria-pressed="true"] {
+ background:white !important; color:#4953bd !important; border-color:#c3c7ee !important; box-shadow:0 1px 3px #26316b18 !important;
+}
 #app .for-e-menu-removed, .sidebar .for-e-menu-removed, .mobile-nav .for-e-menu-removed { display:none!important; }
 .for-e-option-hidden { display:none!important; }
 .option-management-form .for-e-option-tabs { display:flex; flex-wrap:wrap; gap:8px; padding:12px; background:#f4f6fa; border-radius:14px; }
@@ -656,6 +673,16 @@ function updateMobileCalendarToolbar(){
    if(hasHoliday){day.classList.add('for-e-holiday-day');day.setAttribute('role','button');day.tabIndex=0;day.dataset.holidayDate=date;day.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();day.click();}});}
    day.append(label,number);strip.append(day);
   });
+ }
+ if(kind==='field'){
+  const fieldScope=document.querySelector('.field-calendar-scope');
+  if(fieldScope){
+   const scopeRow=make('mobile-field-scope-row',root);
+   const label=document.createElement('span');
+   label.textContent='顯示行程';
+   scopeRow.append(label);
+   move(fieldScope,scopeRow);
+  }
  }
  const actions=make('mobile-calendar-controls',root);
  const actionRow=make('mobile-calendar-action-row',actions);
