@@ -4146,19 +4146,10 @@ function isNoCompletionControlSchedule(row) {
 function isScheduleTimePassed(row) {
   if (!row?.start_date) return false
 
-  const today = todayString()
   const serviceDueDate = (typeof getServiceReminderDueDateForTimeCheck === 'function') ? getServiceReminderDueDateForTimeCheck(row) : ''
   const endDate = serviceDueDate || row.end_date || row.start_date
 
-  if (endDate < today) return true
-  if (endDate > today) return false
-
-  const endTimeText = row.end_time || row.start_time || ''
-  if (!endTimeText) return false
-
-  const now = new Date()
-  const nowMinutes = now.getHours() * 60 + now.getMinutes()
-  return getMeetingTimeMinutes(endTimeText) <= nowMinutes
+  return isPastOccurrenceTime(row, endDate)
 }
 
 function getDateStringFromAnyValue(value = '') {
@@ -4250,18 +4241,17 @@ function parseLastTimeMinutesFromText(value = '', periodHint = '') {
 }
 
 function getOccurrenceEndMinutes(row = {}) {
-  const periodHint = getScheduleSortPeriodHint(row)
+  // Parse the range together: the end of 上午 09:00–12:00 is noon.
+  // formatTime also omits the legacy 00:00 placeholder for an unspecified end.
   const candidates = [
-    row?.end_time,
-    typeof formatTime === 'function' ? formatTime(row) : '',
-    row?.display_time,
-    row?.time_text,
-    row?.time,
-    row?.start_time
+    row.start_time ? formatTime(row) : (/^00:00/.test(row.end_time || '') ? '' : row.end_time),
+    row.display_time,
+    row.time_text,
+    row.time
   ]
 
   for (const candidate of candidates) {
-    const minutes = parseLastTimeMinutesFromText(candidate, periodHint)
+    const minutes = parseLastTimeMinutesFromText(candidate, row.time_type === '下午' ? 'pm' : '')
     if (minutes !== null) return minutes
   }
 
@@ -9885,7 +9875,7 @@ function renderFieldScheduleCard(row) {
   if (typeof isFieldDayReminderSchedule === 'function' && isFieldDayReminderSchedule(row)) return ''
   const publicDuty = isFieldPublicDutySchedule(row)
   const config = getScheduleCardDisplayConfig(row, 'field-calendar')
-  const done = ['已完成', '已結案'].includes(getScheduleStatusLabel(row)) || (publicDuty && shouldGrayScheduleOnDate(row, config.occurrenceDate))
+  const done = shouldGrayScheduleOnDate(row, config.occurrenceDate)
   return `
     <button type="button" class="${publicDuty ? 'week-schedule-card' : 'field-week-schedule-card'} field-entry-card ${done ? 'is-completed' : ''} ${getAlertItemClass(row)}" style="${getScheduleColorInlineStyle(row)}" data-view-schedule="${escapeHtml(row.schedule_id)}"${getScheduleOccurrenceDateAttr(row)}>
       ${renderCalendarFieldLines(publicDuty ? '公出' : '外務', config.titleText, config.timeText)}
@@ -35926,211 +35916,18 @@ function renderServiceRecordDepartmentStatusV2(records) {
   if (window[PATCH_ID]) return
   window[PATCH_ID] = true
 
-  const pad2 = (value) => String(value || '').padStart(2, '0')
   const cleanText = (value) => String(value || '').replace(/\s+/g, ' ').trim()
-  const rawText = (el) => (el?.innerText || el?.textContent || '').trim()
-  const textOf = (el) => cleanText(rawText(el))
+  const textOf = (el) => cleanText(el?.innerText || el?.textContent || '')
 
-  const todayKey = () => {
-    const now = new Date()
-    return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`
-  }
-  const dateKeyFromDate = (date) => `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
-  const currentWeekMonday = () => {
-    const now = new Date()
-    const day = now.getDay() || 7
-    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - day + 1)
-    monday.setHours(0, 0, 0, 0)
-    return monday
-  }
-  const weekdayOffsets = {
-    '週一': 0, '星期一': 0, '一': 0,
-    '週二': 1, '星期二': 1, '二': 1,
-    '週三': 2, '星期三': 2, '三': 2,
-    '週四': 3, '星期四': 3, '四': 3,
-    '週五': 4, '星期五': 4, '五': 4,
-    '週六': 5, '星期六': 5, '六': 5,
-    '週日': 6, '星期日': 6, '週天': 6, '星期天': 6, '日': 6
-  }
-  const dateKeyFromWeekday = (value) => {
-    const text = String(value || '')
-    const key = Object.keys(weekdayOffsets).find((label) => text.includes(label))
-    if (!key) return ''
-    const base = currentWeekMonday()
-    base.setDate(base.getDate() + weekdayOffsets[key])
-    return dateKeyFromDate(base)
-  }
-  const toDateKey = (value) => {
-    const text = String(value || '').trim()
-    if (!text) return ''
-    const ymd = text.match(/(20\d{2})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})/)
-    if (ymd) return `${ymd[1]}-${pad2(ymd[2])}-${pad2(ymd[3])}`
-    const md = text.match(/(?:^|[^0-9])(\d{1,2})\s*[-/.月]\s*(\d{1,2})(?:\s*日)?(?:[^0-9]|$)/)
-    if (md) {
-      const now = new Date()
-      return `${now.getFullYear()}-${pad2(md[1])}-${pad2(md[2])}`
+  // Recheck only rendered reservations. The same booking can appear on several dates and staff rows.
+  const refreshMeetingCardTimes = () => {
+    const cards = document.querySelectorAll('button.card-display-meeting-room[data-view-schedule][data-occurrence-date]')
+    if (!cards.length) return
+    const bookings = new Map(schedules.filter(isMeetingRoomSchedule).map(row => [String(row.schedule_id), row]))
+    for (const card of cards) {
+      const row = bookings.get(card.dataset.viewSchedule)
+      if (row) card.classList.toggle('is-completed', shouldGrayMeetingRoomCardOnDate(row, card.dataset.occurrenceDate))
     }
-    return dateKeyFromWeekday(text)
-  }
-  const compareDateKey = (a, b) => a && b ? String(a).localeCompare(String(b)) : 0
-  const nowMinutes = () => {
-    const now = new Date()
-    return now.getHours() * 60 + now.getMinutes()
-  }
-  const normalizeHour = (hour, mark) => {
-    let h = Number(hour)
-    const m = String(mark || '')
-    if (/下午|晚上/.test(m) && h < 12) h += 12
-    if (/上午|早上/.test(m) && h === 12) h = 0
-    if (/中午/.test(m) && h < 11) h += 12
-    return h
-  }
-  const parseEndMinutes = (value) => {
-    const text = String(value || '').replace(/：/g, ':').replace(/－|～|—|–/g, '-')
-    const range = text.match(/(上午|早上|中午|下午|晚上)?\s*(\d{1,2})\s*:\s*(\d{2})\s*-\s*(上午|早上|中午|下午|晚上)?\s*(\d{1,2})\s*:\s*(\d{2})/)
-    if (range) {
-      const endMark = range[4] || range[1] || ''
-      return normalizeHour(range[5], endMark) * 60 + Number(range[6])
-    }
-    return null
-  }
-  const rectOf = (el) => {
-    const rect = el?.getBoundingClientRect?.()
-    if (!rect || rect.width <= 0 || rect.height <= 0) return null
-    return rect
-  }
-  const elementDateKey = (el) => {
-    if (!el) return ''
-    const keys = ['date', 'day', 'dayKey', 'weekDate', 'scheduleDate', 'renderDate', 'occurrenceDate', 'occurrence_date', 'startDate']
-    for (const key of keys) {
-      const value = el.dataset?.[key]
-      const dateKey = toDateKey(value)
-      if (dateKey) return dateKey
-    }
-    const attrs = ['data-date', 'data-day', 'data-day-key', 'data-week-date', 'data-schedule-date', 'data-render-date', 'data-occurrence-date', 'aria-label', 'title']
-    for (const attr of attrs) {
-      const dateKey = toDateKey(el.getAttribute?.(attr))
-      if (dateKey) return dateKey
-    }
-    return toDateKey(rawText(el).slice(0, 150))
-  }
-  const dateFromHeaderByColumn = (card) => {
-    const cell = card.closest?.('td, th, [role="gridcell"], .week-cell, .overview-week-cell, .calendar-cell, .calendar-day, .meeting-room-cell')
-    if (!cell) return ''
-    let node = cell
-    for (let i = 0; i < 5 && node; i += 1) {
-      const found = elementDateKey(node)
-      if (found) return found
-      node = node.parentElement
-    }
-
-    const row = cell.parentElement
-    const cells = Array.from(row?.children || [])
-    const columnIndex = cells.indexOf(cell)
-    if (columnIndex < 0) return ''
-
-    const table = cell.closest?.('table, [role="table"], .week-table, .overview-table, .calendar-table, .meeting-room-table')
-    if (table) {
-      const headerRows = Array.from(table.querySelectorAll('thead tr, tr, .week-header-row, .calendar-header-row, .table-header-row')).slice(0, 6)
-      for (const headerRow of headerRows) {
-        const headers = Array.from(headerRow.children || [])
-        let logicalIndex = 0
-        for (const header of headers) {
-          const span = Number(header.getAttribute?.('colspan') || header.colSpan || 1) || 1
-          if (columnIndex >= logicalIndex && columnIndex < logicalIndex + span) {
-            const found = elementDateKey(header) || dateKeyFromWeekday(rawText(header))
-            if (found) return found
-          }
-          logicalIndex += span
-        }
-      }
-    }
-
-    // 沒有表頭日期時，以目前當周欄位位置推估：第 0 欄通常是人員欄，後面為週一～週日。
-    const guessedIndex = Math.max(0, Math.min(6, columnIndex - 1))
-    const monday = currentWeekMonday()
-    monday.setDate(monday.getDate() + guessedIndex)
-    return dateKeyFromDate(monday)
-  }
-  const dateFromHeaderByGeometry = (card) => {
-    const cardRect = rectOf(card)
-    if (!cardRect) return ''
-    const centerX = cardRect.left + cardRect.width / 2
-    const headers = Array.from(document.querySelectorAll('th, [role="columnheader"], .week-header, .calendar-header, .day-header, .overview-day-header, .meeting-room-header, .table-header, [data-date], [data-week-date]'))
-      .map((node) => {
-        const rect = rectOf(node)
-        if (!rect) return null
-        const dateKey = elementDateKey(node) || dateKeyFromWeekday(rawText(node))
-        if (!dateKey) return null
-        const inside = centerX >= rect.left - 10 && centerX <= rect.right + 10
-        const distance = inside ? 0 : Math.min(Math.abs(centerX - rect.left), Math.abs(centerX - rect.right))
-        const verticalDistance = Math.abs(cardRect.top - rect.bottom)
-        return { dateKey, distance, verticalDistance }
-      })
-      .filter(Boolean)
-      .filter((item) => item.verticalDistance < window.innerHeight)
-      .sort((a, b) => (a.distance - b.distance) || (a.verticalDistance - b.verticalDistance))
-    return headers[0]?.dateKey || ''
-  }
-  const dateKeyForCard = (card) => {
-    let node = card
-    for (let i = 0; i < 8 && node; i += 1) {
-      const found = elementDateKey(node)
-      if (found) return found
-      node = node.parentElement
-    }
-    return dateFromHeaderByColumn(card) || dateFromHeaderByGeometry(card)
-  }
-  const isMeetingRoomText = (text) => {
-    const value = cleanText(text)
-    if (!/\d{1,2}\s*[:：]\s*\d{2}/.test(value)) return false
-    return /會議室|大會議室|小會議室|會議室預約|716|715/.test(value)
-  }
-  const tooLargeForCard = (el) => {
-    const rect = rectOf(el)
-    if (!rect) return true
-    return rect.width > 560 || rect.height > 320 || textOf(el).length > 320
-  }
-  const cardElementFor = (el) => {
-    const preferred = el.closest?.('[data-schedule-id], [data-event-id], .week-card, .calendar-card, .schedule-card, .meeting-card, .meeting-room-card, .overview-card, .day-card, .event-card, .calendar-event, .schedule-item, .continuation-day-mark')
-    if (preferred && !tooLargeForCard(preferred)) return preferred
-    let best = el
-    let node = el
-    for (let i = 0; i < 6 && node?.parentElement; i += 1) {
-      const parent = node.parentElement
-      if (!isMeetingRoomText(textOf(parent))) break
-      if (tooLargeForCard(parent)) break
-      best = parent
-      node = parent
-    }
-    return best
-  }
-  const shouldGrayMeetingRoom = (card) => {
-    if (!isMeetingRoomText(textOf(card))) return false
-    const dateKey = dateKeyForCard(card)
-    if (!dateKey) return false
-    const cmp = compareDateKey(dateKey, todayKey())
-    if (cmp < 0) return true
-    if (cmp > 0) return false
-    const end = parseEndMinutes(rawText(card))
-    return end != null && end <= nowMinutes()
-  }
-  const applyMeetingRoomOverviewGray = () => {
-    const nodes = Array.from(document.querySelectorAll('[data-schedule-id], [data-event-id], .week-card, .calendar-card, .schedule-card, .meeting-card, .meeting-room-card, .overview-card, .day-card, .event-card, .calendar-event, .schedule-item, .continuation-day-mark, td > div, td article, td li'))
-    const seen = new Set()
-    nodes.forEach((node) => {
-      if (!isMeetingRoomText(textOf(node))) return
-      const card = cardElementFor(node)
-      if (!card || seen.has(card)) return
-      seen.add(card)
-      if (shouldGrayMeetingRoom(card)) {
-        card.classList.add('for-e-v278-meeting-room-past-gray')
-        card.setAttribute('data-for-e-meetingroom-past-gray', 'V278')
-      } else if (card.getAttribute('data-for-e-meetingroom-past-gray') === 'V278') {
-        card.classList.remove('for-e-v278-meeting-room-past-gray')
-        card.removeAttribute('data-for-e-meetingroom-past-gray')
-      }
-    })
   }
 
   const optionNodeFromInput = (input) => input.closest?.('label, .option, .radio, .checkbox, [role="radio"], [role="checkbox"]') || input.parentElement
@@ -36179,10 +35976,7 @@ function renderServiceRecordDepartmentStatusV2(records) {
     })
   }
 
-  const applyPatch = () => {
-    applyFollowTypeLayout()
-    applyMeetingRoomOverviewGray()
-  }
+  const applyPatch = applyFollowTypeLayout
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', applyPatch, { once: true })
@@ -36202,7 +35996,8 @@ function renderServiceRecordDepartmentStatusV2(records) {
   const observer = new MutationObserver(queueApply)
   observer.observe(document.documentElement, { childList: true, subtree: true })
   window.addEventListener('resize', queueApply)
-  window.setInterval(applyPatch, 1800)
+  window.setInterval(() => { if (!document.hidden) refreshMeetingCardTimes() }, 60000)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshMeetingCardTimes() })
 })()
 
 
