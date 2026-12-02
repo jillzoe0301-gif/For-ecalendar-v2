@@ -20917,6 +20917,7 @@ function getFieldCalendarCell(staffId, dateKey, continuousRows) {
     const rows = getFieldSchedulesForStaffDate(staffId, dateKey)
     cards = renderContinuationDayMarks(continuationRows, dateKey, 'field') +
       renderFieldDayReminderPrompt(dayMark.fieldDayRows, { dateKey }) +
+      renderFieldTrainingCalendarPrompt(staffId, dateKey) +
       dayMark.leaveRows.map(row => renderLeaveReturnDayMark([row], dateKey, 'field')).join('') +
       filterDailyCardsForDate(rows, dateKey).map(renderFieldScheduleCard).join('')
   }
@@ -30057,22 +30058,27 @@ function renderFieldTrainingHintRows(matches = []) {
 }
 
 function renderFieldTrainingCalendarPrompt(staffId = '', dateKey = '') {
-  const matches = getFieldTrainingHintRows([staffId], [dateKey], '', { includeActivities: true })
+  const matches = getSchedulesForStaffDate(staffId, dateKey).filter(row =>
+    isFieldFormScheduleHintRow(row, { includeActivities: true }) &&
+    !isFieldCalendarVisibleSchedule(row) &&
+    !isFieldDayReminderSchedule(row) &&
+    !isLeaveOrReturnSchedule(row)
+  )
   if (!matches.length) return ''
 
   const visible = matches.slice(0, 3)
   const moreCount = matches.length - visible.length
   return `
     <div class="field-training-calendar-prompt-list" aria-label="外訓 / 活動提醒">
-      ${visible.map(item => {
-        const isActivity = isCompanyDepartmentActivityScheduleForFieldFormHint(item.row)
+      ${visible.map(row => {
+        const isActivity = isCompanyDepartmentActivityScheduleForFieldFormHint(row)
         const label = isActivity ? '活動' : '外訓'
-        const title = item.row.title || getScheduleCardTitleText(item.row) || label
+        const title = row.title || getScheduleCardTitleText(row) || label
         const fallbackColor = isActivity ? getNamedColorSetting('活動', '#F3C969') : getNamedColorSetting('外訓', '#87B6BC')
-        const accent = getScheduleColor(item.row) || fallbackColor
+        const accent = getScheduleColor(row) || fallbackColor
         const softBg = mixHexWithWhite(accent, 0.88)
-        return `<button type="button" class="field-training-calendar-prompt field-entry-card ${isActivity ? 'is-activity' : 'is-training'}" style="--field-training-accent:${accent};--field-training-soft-bg:${softBg};" data-view-schedule="${escapeHtml(item.row.schedule_id)}" data-occurrence-date="${escapeHtml(dateKey)}">
-          ${renderCalendarFieldLines(label, title, getCardTimeText(item.row))}
+        return `<button type="button" class="field-training-calendar-prompt field-entry-card ${isActivity ? 'is-activity' : 'is-training'}" style="--field-training-accent:${accent};--field-training-soft-bg:${softBg};" data-view-schedule="${escapeHtml(row.schedule_id)}" data-occurrence-date="${escapeHtml(dateKey)}">
+          ${renderCalendarFieldLines(label, title, getCardTimeText(row))}
         </button>`
       }).join('')}
       ${moreCount > 0 ? `<div class="field-training-calendar-prompt is-more">提｜另有 ${moreCount} 筆提醒</div>` : ''}
