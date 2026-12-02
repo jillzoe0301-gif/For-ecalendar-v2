@@ -2,6 +2,30 @@ import { getHolidayEntries } from './holiday-calendar.js';
 // Presentation-only enhancement. Original handlers and data storage remain untouched.
 const mobile = matchMedia('(max-width: 768px), (pointer: coarse)');
 const css = `
+/* Align the desktop scope switch with the other field calendar filters. */
+#app #fieldScheduleFilterForm:has(.overview-filter-compact-row > .field-calendar-scope) {
+ container:field-filters / inline-size;
+ grid-template-columns:minmax(0,1fr) !important;
+}
+#app #fieldScheduleFilterForm .overview-filter-compact-row:has(> .field-calendar-scope) {
+ display:grid !important;
+ grid-template-columns:minmax(120px,170px) minmax(150px,200px) auto auto auto auto minmax(max-content,1fr) !important;
+ align-items:center !important; gap:8px !important;
+}
+#app #fieldScheduleFilterForm .overview-filter-compact-row > .field-calendar-scope {
+ display:inline-flex; justify-self:end; align-self:center; gap:0; margin:0; white-space:nowrap;
+}
+#app #fieldScheduleFilterForm .field-calendar-scope > button {
+ width:auto !important; min-height:40px; margin:0; border-radius:0; white-space:nowrap;
+}
+#app #fieldScheduleFilterForm .field-calendar-scope > button:first-child {border-radius:10px 0 0 10px}
+#app #fieldScheduleFilterForm .field-calendar-scope > button:last-child {border-radius:0 10px 10px 0}
+@container field-filters (max-width:1050px) {
+ #app #fieldScheduleFilterForm .overview-filter-compact-row:has(> .field-calendar-scope) {
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+ }
+ #app #fieldScheduleFilterForm .overview-filter-compact-row > .field-calendar-scope {grid-column:3 / -1}
+}
 #app .mobile-calendar-b .mobile-field-scope-row {
  display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:10px;
 }
@@ -616,7 +640,15 @@ function updateMobileCalendarToolbar(){
  const enabled=mobile.matches&&!document.body.classList.contains('force-desktop-mode');
  const toolbar=root.querySelector('.toolbar-actions');
  const old=mobileTools.get(root);
- if(!enabled){if(old){old.restore();mobileTools.delete(root);}return;}
+ if(!enabled){
+  if(old){old.restore();mobileTools.delete(root);}
+  if(root.dataset.mobileCalendar==='field'){
+   const row=document.querySelector('#fieldScheduleFilterForm .overview-filter-compact-row');
+   const scope=document.querySelector('.field-calendar-scope');
+   if(row&&scope&&scope.parentElement!==row)row.append(scope);
+  }
+  return;
+ }
  if(old)return;
  const kind=root.dataset.mobileCalendar;
  const prefix=kind==='overview'?'':kind;
