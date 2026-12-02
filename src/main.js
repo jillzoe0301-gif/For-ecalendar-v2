@@ -2415,6 +2415,7 @@ let overviewQuickGroups = {
   activeId: 'all',
   groups: []
 }
+const fieldAllScheduleStaffIds = new Set()
 let fieldWeekOffset = 0
 let fieldDisplayMonth = ''
 let fieldCalendarViewMode = '週檢視'
@@ -7813,6 +7814,21 @@ function renderApp() {
     })
   }
 
+  document.querySelectorAll('[data-field-scope-staff]').forEach(button => {
+    button.addEventListener('click', () => {
+      const staffId = button.dataset.fieldScopeStaff
+      if (fieldAllScheduleStaffIds.has(staffId)) fieldAllScheduleStaffIds.delete(staffId)
+      else fieldAllScheduleStaffIds.add(staffId)
+      const scroller = button.closest('.field-week-scroll')
+      const scrollLeft = scroller?.scrollLeft || 0
+      renderApp()
+      const next = document.querySelector('[data-field-scope-staff="' + CSS.escape(staffId) + '"]')
+      const nextScroller = next?.closest('.field-week-scroll')
+      if (nextScroller) nextScroller.scrollLeft = scrollLeft
+      next?.focus({ preventScroll: true })
+    })
+  })
+
   const fieldScheduleFilterForm = document.querySelector('#fieldScheduleFilterForm')
   if (fieldScheduleFilterForm) {
     fieldScheduleFilterForm.addEventListener('submit', event => {
@@ -7833,6 +7849,7 @@ function renderApp() {
   if (resetFieldScheduleFilterBtn) {
     resetFieldScheduleFilterBtn.addEventListener('click', () => {
       fieldScheduleFilters = normalizeFieldScheduleFilters()
+      fieldAllScheduleStaffIds.clear()
       fieldWeekOffset = 0
       fieldDisplayMonth = getCurrentMonthValue()
       fieldCalendarViewMode = '週檢視'
@@ -20164,7 +20181,10 @@ function renderOverviewSortedCellContent({ staffId = '', dateKey = '', dayRows =
 
   uniqueScheduleRows(dayRows || []).forEach(row => {
     const viewerRow = { ...row, __viewer_staff_id: staffId }
-    pushOverviewSortedContentItem(items, viewerRow, renderWeekScheduleCard(viewerRow, dateKey), dateKey)
+    const card = variant === 'field' && isFieldCalendarVisibleSchedule(viewerRow)
+      ? renderFieldScheduleCard(viewerRow)
+      : renderWeekScheduleCard(viewerRow, dateKey)
+    pushOverviewSortedContentItem(items, viewerRow, card, dateKey)
   })
 
   return items
@@ -20773,6 +20793,7 @@ function getOverviewContinuousSchedulesForStaff(staffId, dates = []) {
 }
 
 function getFieldContinuousSchedulesForStaff(staffId, dates = []) {
+  if (fieldAllScheduleStaffIds.has(staffId)) return getOverviewContinuousSchedulesForStaff(staffId, dates)
   const cachedRows = getOverviewPerformanceCachedContinuousRows(staffId)
   if (cachedRows) {
     return uniqueContinuousRows(cachedRows.filter(row => {
@@ -20889,6 +20910,32 @@ function getMeetingCalendarLabel(dates = getMeetingCalendarDates()) {
   return getWeekLabel(dates)
 }
 
+function renderFieldStaffScopeButton(staff) {
+  const all = fieldAllScheduleStaffIds.has(staff.staff_id)
+  const action = all ? '只看外務' : '看全部行程'
+  return `<button type="button" class="secondary-btn field-staff-scope" data-field-scope-staff="${escapeHtml(staff.staff_id)}" aria-label="${escapeHtml(staff.name)}：${action}" style="font-size:12px;padding:3px 6px;min-height:28px;white-space:nowrap">${action}</button>`
+}
+
+function getFieldCalendarCell(staffId, dateKey, continuousRows) {
+  const continuationRows = getContinuationRowsForDate(continuousRows, dateKey)
+  const dayMark = getDayMarkInfo(staffId, dateKey, continuationRows)
+  let cards
+  if (fieldAllScheduleStaffIds.has(staffId)) {
+    const rows = getSchedulesForStaffDate(staffId, dateKey).filter(row => !isLeaveOrReturnSchedule(row))
+    cards = renderOverviewSortedCellContent({
+      staffId, dateKey, dayRows: filterDailyCardsForDate(rows, dateKey),
+      continuationRows, dayMark, variant: 'field'
+    })
+  } else {
+    const rows = getFieldSchedulesForStaffDate(staffId, dateKey)
+    cards = renderContinuationDayMarks(continuationRows, dateKey, 'field') +
+      renderFieldDayReminderPrompt(dayMark.fieldDayRows, { dateKey }) +
+      dayMark.leaveRows.map(row => renderLeaveReturnDayMark([row], dateKey, 'field')).join('') +
+      filterDailyCardsForDate(rows, dateKey).map(renderFieldScheduleCard).join('')
+  }
+  return { dayMark, cards: cards || '<span class="field-week-empty">—</span>' }
+}
+
 function renderFieldSingleMonthCalendar(staff, monthDates = [], todayKey = todayString()) {
   if (!staff || !monthDates.length) return '<div class="empty-state">目前沒有可顯示的外務人員。</div>'
 
@@ -20901,6 +20948,7 @@ function renderFieldSingleMonthCalendar(staff, monthDates = [], todayKey = today
     <div class="personal-month-calendar field-personal-month-calendar">
       <div class="personal-month-calendar-title">
         ${renderCalendarStaffNameTitle(staff)}
+        ${renderFieldStaffScopeButton(staff)}
         <span>${escapeHtml(monthKey)}</span>
       </div>
       <div class="personal-month-calendar-head">
@@ -20912,12 +20960,7 @@ function renderFieldSingleMonthCalendar(staff, monthDates = [], todayKey = today
           const inMonth = key.slice(0, 7) === monthKey
           if (!inMonth) return `<div class="month-day-cell is-outside-month"></div>`
 
-          const rawRows = getFieldSchedulesForStaffDate(staff.staff_id, key)
-          const dayRows = filterDailyCardsForDate(rawRows, key)
-          const continuationRows = getContinuationRowsForDate(continuousRows, key)
-          const dayMark = getDayMarkInfo(staff.staff_id, key, continuationRows)
-          const trainingPrompt = renderFieldTrainingCalendarPrompt(staff.staff_id, key)
-          const autoFieldDayPrompt = !(dayMark.fieldDayRows || []).length && shouldRenderAutoFieldDayPrompt(dayRows, Boolean(trainingPrompt))
+          const { dayMark, cards } = getFieldCalendarCell(staff.staff_id, key, continuousRows)
 
           return `
             <div class="field-week-day-cell month-day-cell ${key === todayKey ? 'is-today' : ''} ${isTaiwanHoliday(date) ? 'is-holiday' : ''} ${dayMark.className}" data-field-date="${key}" data-staff-id="${staff.staff_id}" ${dayMark.attrs}>
@@ -20925,15 +20968,7 @@ function renderFieldSingleMonthCalendar(staff, monthDates = [], todayKey = today
                 <strong>${Number(key.slice(8, 10))}</strong>
                 ${renderHolidayLabels(key)}
               </div>
-              ${renderContinuationDayMarks(continuousRows, key, 'field')}
-
-              ${renderFieldDayReminderPrompt(dayMark.fieldDayRows, { auto: autoFieldDayPrompt, dateKey: key })}
-
-              ${trainingPrompt}
-
-
-              ${renderLeaveReturnDayMark(dayMark.leaveRows, key, 'field')}
-              ${dayRows.length ? dayRows.map(renderFieldScheduleCard).join('') : (trainingPrompt || dayMark.className ? '' : '<span class="field-week-empty">—</span>')}
+              ${cards}
             </div>
           `
         }).join('')}
@@ -20970,25 +21005,13 @@ function renderFieldMonthSlidingTable(staffRows = [], monthDates = [], todayKey 
                 <th class="field-staff-name-cell">
                   ${renderCalendarStaffNameTitle(staff)}
                   <span>${escapeHtml(staff.department_name || '')}</span>
+                  ${renderFieldStaffScopeButton(staff)}
                 </th>
                 ${monthDates.map(date => {
                   const key = toDateKey(date)
-                  const rawRows = getFieldSchedulesForStaffDate(staff.staff_id, key)
-                  const dayRows = filterDailyCardsForDate(rawRows, key)
-                  const continuationRows = getContinuationRowsForDate(continuousRows, key)
-                  const dayMark = getDayMarkInfo(staff.staff_id, key, continuationRows)
-                  const trainingPrompt = renderFieldTrainingCalendarPrompt(staff.staff_id, key)
-                  const autoFieldDayPrompt = !(dayMark.fieldDayRows || []).length && shouldRenderAutoFieldDayPrompt(dayRows, Boolean(trainingPrompt))
+                  const { dayMark, cards } = getFieldCalendarCell(staff.staff_id, key, continuousRows)
                   return `<td class="field-week-day-cell ${key === todayKey ? 'is-today' : ''} ${isTaiwanHoliday(date) ? 'is-holiday' : ''} ${dayMark.className}" data-field-date="${key}" data-staff-id="${staff.staff_id}" ${dayMark.attrs}>
-                    ${renderContinuationDayMarks(continuousRows, key, 'field')}
-
-                    ${renderFieldDayReminderPrompt(dayMark.fieldDayRows, { auto: autoFieldDayPrompt, dateKey: key })}
-
-                    ${trainingPrompt}
-
-
-                    ${renderLeaveReturnDayMark(dayMark.leaveRows, key, 'field')}
-                    ${dayRows.length ? dayRows.map(renderFieldScheduleCard).join('') : (trainingPrompt || dayMark.className ? '' : '<span class="field-week-empty">—</span>')}
+                    ${cards}
                   </td>`
                 }).join('')}
               </tr>
@@ -21040,25 +21063,13 @@ function renderFieldCalendarBody(staffRows = [], dates = [], todayKey = todayStr
                     <th class="field-staff-name-cell">
                       ${renderCalendarStaffNameTitle(staff)}
                       <span>${escapeHtml(staff.department_name || '')}</span>
+                      ${renderFieldStaffScopeButton(staff)}
                     </th>
                     ${dates.map(date => {
                       const key = toDateKey(date)
-                      const rawRows = getFieldSchedulesForStaffDate(staff.staff_id, key)
-                      const dayRows = filterDailyCardsForDate(rawRows, key)
-                      const continuationRows = getContinuationRowsForDate(continuousRows, key)
-                      const dayMark = getDayMarkInfo(staff.staff_id, key, continuationRows)
-                      const trainingPrompt = renderFieldTrainingCalendarPrompt(staff.staff_id, key)
-                      const autoFieldDayPrompt = !(dayMark.fieldDayRows || []).length && shouldRenderAutoFieldDayPrompt(dayRows, Boolean(trainingPrompt))
+                      const { dayMark, cards } = getFieldCalendarCell(staff.staff_id, key, continuousRows)
                       return `<td class="field-week-day-cell ${key === todayKey ? 'is-today' : ''} ${isTaiwanHoliday(date) ? 'is-holiday' : ''} ${dayMark.className}" data-field-date="${key}" data-staff-id="${staff.staff_id}" ${dayMark.attrs}>
-                        ${renderContinuationDayMarks(continuousRows, key, 'field')}
-
-                        ${renderFieldDayReminderPrompt(dayMark.fieldDayRows, { auto: autoFieldDayPrompt, dateKey: key })}
-
-                        ${trainingPrompt}
-
-
-                        ${renderLeaveReturnDayMark(dayMark.leaveRows, key, 'field')}
-                        ${dayRows.length ? dayRows.map(renderFieldScheduleCard).join('') : (trainingPrompt || dayMark.className ? '' : '<span class="field-week-empty">—</span>')}
+                        ${cards}
                       </td>`
                     }).join('')}
                   </tr>
