@@ -153,3 +153,23 @@
   border-radius:0!important;
   background:transparent!important;
 }
+
+.field-calendar-scope {
+  display: flex;
+  gap: 6px;
+  margin-block: 8px;
+}
+#app .field-week-day-cell .field-calendar-card-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+#app .field-week-day-cell .field-calendar-card-list > * {
+  align-self: flex-start !important;
+  margin-inline: 0 !important;
+  max-width: 100%;
+  text-align: left !important;
+}

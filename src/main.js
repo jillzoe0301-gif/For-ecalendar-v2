@@ -2415,7 +2415,7 @@ let overviewQuickGroups = {
   activeId: 'all',
   groups: []
 }
-const fieldAllScheduleStaffIds = new Set()
+let fieldCalendarShowAll = false
 let fieldWeekOffset = 0
 let fieldDisplayMonth = ''
 let fieldCalendarViewMode = '週檢視'
@@ -7814,18 +7814,16 @@ function renderApp() {
     })
   }
 
-  document.querySelectorAll('[data-field-scope-staff]').forEach(button => {
+  document.querySelectorAll('[data-field-calendar-scope]').forEach(button => {
     button.addEventListener('click', () => {
-      const staffId = button.dataset.fieldScopeStaff
-      if (fieldAllScheduleStaffIds.has(staffId)) fieldAllScheduleStaffIds.delete(staffId)
-      else fieldAllScheduleStaffIds.add(staffId)
-      const scroller = button.closest('.field-week-scroll')
-      const scrollLeft = scroller?.scrollLeft || 0
+      const showAll = button.dataset.fieldCalendarScope === 'all'
+      if (showAll === fieldCalendarShowAll) return
+      fieldCalendarShowAll = showAll
+      const scrollLeft = document.querySelector('.field-week-scroll')?.scrollLeft || 0
       renderApp()
-      const next = document.querySelector('[data-field-scope-staff="' + CSS.escape(staffId) + '"]')
-      const nextScroller = next?.closest('.field-week-scroll')
-      if (nextScroller) nextScroller.scrollLeft = scrollLeft
-      next?.focus({ preventScroll: true })
+      const scroller = document.querySelector('.field-week-scroll')
+      if (scroller) scroller.scrollLeft = scrollLeft
+      document.querySelector('[data-field-calendar-scope="' + button.dataset.fieldCalendarScope + '"]')?.focus({ preventScroll: true })
     })
   })
 
@@ -7849,7 +7847,7 @@ function renderApp() {
   if (resetFieldScheduleFilterBtn) {
     resetFieldScheduleFilterBtn.addEventListener('click', () => {
       fieldScheduleFilters = normalizeFieldScheduleFilters()
-      fieldAllScheduleStaffIds.clear()
+      fieldCalendarShowAll = false
       fieldWeekOffset = 0
       fieldDisplayMonth = getCurrentMonthValue()
       fieldCalendarViewMode = '週檢視'
@@ -9959,6 +9957,11 @@ function renderFieldScheduleCalendar() {
         目前：${escapeHtml(getFieldFilterSummary())}｜${fieldCalendarViewMode}
       </div>
     </form>
+
+    <div class="field-calendar-scope" role="group" aria-label="外務行程顯示範圍">
+      <button type="button" class="${fieldCalendarShowAll ? 'secondary-btn' : 'primary-btn'}" data-field-calendar-scope="field" aria-pressed="${!fieldCalendarShowAll}">只看外務</button>
+      <button type="button" class="${fieldCalendarShowAll ? 'primary-btn' : 'secondary-btn'}" data-field-calendar-scope="all" aria-pressed="${fieldCalendarShowAll}">全部行程</button>
+    </div>
 
     ${waitingForCalendarRange() ? '' : renderFieldCalendarBody(staffRows, weekDates, todayKey)}
 
@@ -20793,7 +20796,7 @@ function getOverviewContinuousSchedulesForStaff(staffId, dates = []) {
 }
 
 function getFieldContinuousSchedulesForStaff(staffId, dates = []) {
-  if (fieldAllScheduleStaffIds.has(staffId)) return getOverviewContinuousSchedulesForStaff(staffId, dates)
+  if (fieldCalendarShowAll) return getOverviewContinuousSchedulesForStaff(staffId, dates)
   const cachedRows = getOverviewPerformanceCachedContinuousRows(staffId)
   if (cachedRows) {
     return uniqueContinuousRows(cachedRows.filter(row => {
@@ -20910,17 +20913,11 @@ function getMeetingCalendarLabel(dates = getMeetingCalendarDates()) {
   return getWeekLabel(dates)
 }
 
-function renderFieldStaffScopeButton(staff) {
-  const all = fieldAllScheduleStaffIds.has(staff.staff_id)
-  const action = all ? '只看外務' : '看全部行程'
-  return `<button type="button" class="secondary-btn field-staff-scope" data-field-scope-staff="${escapeHtml(staff.staff_id)}" aria-label="${escapeHtml(staff.name)}：${action}" style="font-size:12px;padding:3px 6px;min-height:28px;white-space:nowrap">${action}</button>`
-}
-
 function getFieldCalendarCell(staffId, dateKey, continuousRows) {
   const continuationRows = getContinuationRowsForDate(continuousRows, dateKey)
   const dayMark = getDayMarkInfo(staffId, dateKey, continuationRows)
   let cards
-  if (fieldAllScheduleStaffIds.has(staffId)) {
+  if (fieldCalendarShowAll) {
     const rows = getSchedulesForStaffDate(staffId, dateKey).filter(row => !isLeaveOrReturnSchedule(row))
     cards = renderOverviewSortedCellContent({
       staffId, dateKey, dayRows: filterDailyCardsForDate(rows, dateKey),
@@ -20933,7 +20930,7 @@ function getFieldCalendarCell(staffId, dateKey, continuousRows) {
       dayMark.leaveRows.map(row => renderLeaveReturnDayMark([row], dateKey, 'field')).join('') +
       filterDailyCardsForDate(rows, dateKey).map(renderFieldScheduleCard).join('')
   }
-  return { dayMark, cards: cards || '<span class="field-week-empty">—</span>' }
+  return { dayMark, cards: cards ? `<div class="field-calendar-card-list">${cards}</div>` : '<span class="field-week-empty">—</span>' }
 }
 
 function renderFieldSingleMonthCalendar(staff, monthDates = [], todayKey = todayString()) {
@@ -20948,7 +20945,7 @@ function renderFieldSingleMonthCalendar(staff, monthDates = [], todayKey = today
     <div class="personal-month-calendar field-personal-month-calendar">
       <div class="personal-month-calendar-title">
         ${renderCalendarStaffNameTitle(staff)}
-        ${renderFieldStaffScopeButton(staff)}
+
         <span>${escapeHtml(monthKey)}</span>
       </div>
       <div class="personal-month-calendar-head">
@@ -21005,7 +21002,7 @@ function renderFieldMonthSlidingTable(staffRows = [], monthDates = [], todayKey 
                 <th class="field-staff-name-cell">
                   ${renderCalendarStaffNameTitle(staff)}
                   <span>${escapeHtml(staff.department_name || '')}</span>
-                  ${renderFieldStaffScopeButton(staff)}
+
                 </th>
                 ${monthDates.map(date => {
                   const key = toDateKey(date)
@@ -21063,7 +21060,7 @@ function renderFieldCalendarBody(staffRows = [], dates = [], todayKey = todayStr
                     <th class="field-staff-name-cell">
                       ${renderCalendarStaffNameTitle(staff)}
                       <span>${escapeHtml(staff.department_name || '')}</span>
-                      ${renderFieldStaffScopeButton(staff)}
+
                     </th>
                     ${dates.map(date => {
                       const key = toDateKey(date)
