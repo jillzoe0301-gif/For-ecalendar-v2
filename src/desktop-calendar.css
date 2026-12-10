@@ -744,3 +744,22 @@
     white-space:normal!important; overflow:visible!important; text-overflow:clip!important; text-align:left!important;
   }
 }
+
+/* Lock desktop date columns to the previous 206px reading width.
+   Fixed table layout uses the header widths rather than card intrinsic sizes;
+   width:0 lets the explicit column widths determine total width for any date count. */
+@media (min-width:769px) and (pointer:fine) {
+  #app :is(table.week-overview-table,table.field-week-table,table.meeting-week-table) {
+    table-layout:fixed!important;
+    width:0!important; min-width:0!important; max-width:none!important;
+  }
+  #app :is(table.week-overview-table,table.field-week-table,table.meeting-week-table) > :is(thead,tbody) > tr > :is(th,td):first-child {
+    width:96px!important; min-width:96px!important; max-width:96px!important;
+    box-sizing:border-box!important;
+  }
+  #app :is(table.week-overview-table,table.field-week-table,table.meeting-week-table) > thead > tr > th:not(:first-child),
+  #app :is(table.week-overview-table,table.field-week-table,table.meeting-week-table) > tbody > tr > :is(.week-day-cell,.field-week-day-cell,.meeting-week-day-cell) {
+    width:206px!important; min-width:206px!important; max-width:206px!important;
+    box-sizing:border-box!important; overflow-wrap:anywhere!important;
+  }
+}
