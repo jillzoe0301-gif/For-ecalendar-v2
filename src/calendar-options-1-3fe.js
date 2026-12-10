@@ -328,6 +328,20 @@ html body:not(.force-desktop-mode) #app .mobile-calendar-b .field-calendar-scope
 }
 #app .for-e-desktop-zoom input[type="range"] {width:clamp(100px,16vw,220px)!important; min-width:0!important; height:26px!important; margin:0!important; padding:0!important; accent-color:#5669cb}
 #app .for-e-desktop-zoom output {min-width:43px; font-variant-numeric:tabular-nums; font-weight:700}
+
+/* Desktop calendar cards share a single readable font size; zoom scales the
+   whole table uniformly. Keep icon dimensions and color/status treatments. */
+@media (min-width:769px) and (pointer:fine) {
+ #app :is(table.week-overview-table,table.field-week-table,table.meeting-week-table,table.meeting-room-table) :is(.week-schedule-card,.field-week-schedule-card,.meeting-room-card,.meeting-room-overview-card,.meeting-week-schedule-card,.field-entry-card,.leave-return-day-mark,.field-leave-return-prompt,.field-training-calendar-prompt,.continuation-day-mark,.return-reminder-day-mark,.administrative-reminder-day-mark,.field-day-reminder-prompt,.birthday-card,.field-birthday-card) {
+  --fore-desktop-card-font:16px;
+  font-size:var(--fore-desktop-card-font)!important;
+  line-height:1.4!important;
+ }
+ #app :is(table.week-overview-table,table.field-week-table,table.meeting-week-table,table.meeting-room-table) :is(.week-schedule-card,.field-week-schedule-card,.meeting-room-card,.meeting-room-overview-card,.meeting-week-schedule-card,.field-entry-card,.leave-return-day-mark,.field-leave-return-prompt,.field-training-calendar-prompt,.continuation-day-mark,.return-reminder-day-mark,.administrative-reminder-day-mark,.field-day-reminder-prompt,.birthday-card,.field-birthday-card) :is(span,strong,small,b,em,div,p,time):not(:is(.simple-field-schedule-icon,.field-special-icon,[class*="icon"],svg,svg *)) {
+  font-size:var(--fore-desktop-card-font,16px)!important;
+  line-height:1.4!important;
+ }
+}
 `;
 const style=document.createElement('style'); style.id='for-e-calendar-options-1-3fe'; style.textContent=css; document.head.append(style);
 const removed = new Set(['個人行程表','異況追蹤','異況','顏色設定']);
