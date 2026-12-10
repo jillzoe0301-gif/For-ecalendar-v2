@@ -314,6 +314,20 @@ html body:not(.force-desktop-mode) #app .mobile-calendar-b .field-calendar-scope
  display:none!important;
 }
 
+
+/* Desktop calendar zoom controls are independent of the mobile full-view mode. */
+#app .for-e-desktop-zoom {
+ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0;
+ padding:7px 10px; border:1px solid #dbe3f0; border-radius:10px; background:#f8fafc;
+ color:#344563; font-size:13px;
+}
+#app .for-e-desktop-zoom[hidden] {display:none!important}
+#app .for-e-desktop-zoom button {
+ width:auto!important; min-width:32px!important; min-height:30px!important;
+ padding:4px 9px!important; margin:0!important; background:#e8edf7!important; color:#344563!important;
+}
+#app .for-e-desktop-zoom input[type="range"] {width:clamp(100px,16vw,220px)!important; min-width:0!important; height:26px!important; margin:0!important; padding:0!important; accent-color:#5669cb}
+#app .for-e-desktop-zoom output {min-width:43px; font-variant-numeric:tabular-nums; font-weight:700}
 `;
 const style=document.createElement('style'); style.id='for-e-calendar-options-1-3fe'; style.textContent=css; document.head.append(style);
 const removed = new Set(['個人行程表','異況追蹤','異況','顏色設定']);
@@ -407,6 +421,50 @@ function calendarScroll(table){
  }
  return table.parentElement;
 }
+
+const desktopZoomBindings=new WeakMap();
+const desktopZoomHostBindings=new WeakMap();
+function updateDesktopCalendarZoom(table,host,enabled){
+ let state=desktopZoomBindings.get(table);
+ if(!enabled){
+  if(state && !state.toolbar.hidden){
+   state.toolbar.hidden=true; table.style.removeProperty('zoom');
+  }
+  return;
+ }
+ const previous=desktopZoomHostBindings.get(host);
+ if(previous && previous.table!==table && !previous.table.isConnected)previous.toolbar.remove();
+ if(!state){
+  const key='fore-desktop-calendar-zoom:'+ (table.classList.contains('field-week-table')?'field':table.classList.contains('meeting-week-table')||table.classList.contains('meeting-room-table')?'meeting':'overview');
+  const clamp=value=>Math.max(60,Math.min(140,Math.round(value/10)*10));
+  let scale=100;
+  try{const saved=localStorage.getItem(key);if(saved!==null&&Number.isFinite(Number(saved)))scale=clamp(Number(saved));}catch{}
+  const toolbar=document.createElement('div');toolbar.className='for-e-desktop-zoom';
+  toolbar.innerHTML='<span>顯示比例</span><button type="button" data-desktop-zoom="minus" aria-label="縮小">−</button><input type="range" min="60" max="140" step="10" aria-label="行事曆顯示比例"><button type="button" data-desktop-zoom="plus" aria-label="放大">＋</button><output aria-live="polite"></output><button type="button" data-desktop-zoom="reset">恢復預設</button>';
+  const slider=toolbar.querySelector('input'), output=toolbar.querySelector('output');
+  const render=()=>{
+   if(!table.isConnected)return;
+   if(scale===100)table.style.removeProperty('zoom');
+   else if(table.style.getPropertyValue('zoom')!==String(scale/100))table.style.setProperty('zoom',String(scale/100),'important');
+   slider.value=String(scale);
+   const label=scale+'%';if(output.textContent!==label)output.textContent=label;
+   toolbar.querySelector('[data-desktop-zoom="minus"]').disabled=scale===60;
+   toolbar.querySelector('[data-desktop-zoom="plus"]').disabled=scale===140;
+  };
+  const change=value=>{scale=clamp(value);try{localStorage.setItem(key,String(scale));}catch{}render();};
+  slider.addEventListener('input',()=>change(Number(slider.value)));
+  toolbar.addEventListener('click',event=>{
+   const action=event.target.closest('[data-desktop-zoom]')?.dataset.desktopZoom;
+   if(!action)return;
+   change(action==='reset'?100:scale+(action==='plus'?10:-10));
+  });
+  state={toolbar,render,table};desktopZoomBindings.set(table,state);
+ }
+ desktopZoomHostBindings.set(host,state);
+ if(state.toolbar.nextElementSibling!==host)host.before(state.toolbar);
+ state.toolbar.hidden=false;state.render();
+}
+
 function updateCalendarZoom(table, monthHost=null){
  const enabled=mobile.matches&&!document.body.classList.contains('force-desktop-mode');
  const host=monthHost||calendarScroll(table);
@@ -419,8 +477,10 @@ function updateCalendarZoom(table, monthHost=null){
    if(state.toolbar.parentElement!==state.host.parentElement)state.host.before(state.toolbar);
    table.classList.remove('for-e-zoom-active');table.style.removeProperty('zoom');state.applied=1;
   }
+  if(!monthHost)updateDesktopCalendarZoom(table,host,true);
   return;
  }
+ if(!monthHost)updateDesktopCalendarZoom(table,host,false);
  const kind=document.querySelector('[data-mobile-calendar]')?.dataset.mobileCalendar;
  const key=kind||(table.classList.contains('field-week-table')?'field':table.classList.contains('meeting-week-table')||table.classList.contains('meeting-room-table')?'meeting':'overview');
  let pref=zoomPrefs.get(key);
