@@ -708,3 +708,39 @@
 .record-row-head{font-size:12px;color:#596782;border-bottom:1px solid #dfe4ee}
 .record-history .service-record-filter{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:end;gap:10px}
 .record-history .service-record-filter > *{grid-column:auto!important;width:100%;min-width:0}
+
+/* Desktop date-cell cards: use the existing column width and wrap full titles.
+   Keep mobile layout, table widths, colors, visibility and click handlers intact. */
+@media (min-width:769px) and (pointer:fine) {
+  #app :is(.week-overview-table,.field-week-table,.meeting-week-table,.meeting-room-table) :is(.week-day-cell,.field-week-day-cell,.meeting-week-day-cell,.month-day-cell) :is(.field-calendar-card-list,.field-training-calendar-prompt-list,.field-leave-return-prompt-list,.field-day-reminder-list) {
+    width:100%!important; min-width:0!important; max-width:100%!important;
+    height:auto!important; max-height:none!important; align-items:stretch!important; box-sizing:border-box!important;
+  }
+  #app :is(.week-overview-table,.field-week-table,.meeting-week-table,.meeting-room-table) :is(.week-day-cell,.field-week-day-cell,.meeting-week-day-cell,.month-day-cell) :is(.week-schedule-card,.field-week-schedule-card,.meeting-room-card,.meeting-room-overview-card,.meeting-week-schedule-card,.field-entry-card,.leave-return-day-mark,.field-leave-return-prompt,.field-training-calendar-prompt,.continuation-day-mark,.return-reminder-day-mark,.administrative-reminder-day-mark,.field-day-reminder-prompt) {
+    width:100%!important; min-width:0!important; max-width:100%!important;
+    height:auto!important; min-height:0!important; max-height:none!important;
+    box-sizing:border-box!important; margin-inline:0!important; align-self:stretch!important;
+    text-align:left!important; white-space:normal!important; overflow-wrap:anywhere!important;
+  }
+  #app :is(.week-overview-table,.field-week-table,.meeting-week-table,.meeting-room-table) .field-entry-card .field-entry-line {
+    display:flex!important; align-items:baseline!important; justify-content:flex-start!important;
+    flex-wrap:wrap!important; width:100%!important; min-width:0!important;
+    max-width:100%!important; height:auto!important; overflow:visible!important; white-space:normal!important;
+  }
+  #app :is(.week-overview-table,.field-week-table,.meeting-week-table,.meeting-room-table) .field-entry-card .field-entry-line .field-entry-title {
+    flex:1 1 0!important; width:auto!important; min-width:0!important; max-width:100%!important;
+    height:auto!important; min-height:0!important; max-height:none!important;
+    white-space:normal!important; overflow:visible!important; overflow-wrap:anywhere!important;
+    word-break:normal!important; text-overflow:clip!important; -webkit-line-clamp:unset!important;
+    text-align:left!important;
+  }
+  #app :is(.week-overview-table,.field-week-table,.meeting-week-table,.meeting-room-table) :is(.week-schedule-card,.field-week-schedule-card,.meeting-room-card,.meeting-room-overview-card,.continuation-day-mark,.leave-return-day-mark,.field-training-calendar-prompt) :is(.for-e-card-title,.continuation-card-title,.simple-field-schedule-title,.simple-service-general-title,.meeting-title,.field-training-calendar-text,strong) {
+    display:block!important; min-width:0!important; max-width:100%!important;
+    height:auto!important; max-height:none!important; white-space:normal!important;
+    overflow:visible!important; overflow-wrap:anywhere!important; word-break:normal!important;
+    text-overflow:clip!important; -webkit-line-clamp:unset!important; -webkit-box-orient:initial!important; text-align:left!important;
+  }
+  #app :is(.week-overview-table,.field-week-table,.meeting-week-table,.meeting-room-table) :is(.field-entry-time,.for-e-card-time,.week-card-time,.field-week-card-time) {
+    white-space:normal!important; overflow:visible!important; text-overflow:clip!important; text-align:left!important;
+  }
+}
