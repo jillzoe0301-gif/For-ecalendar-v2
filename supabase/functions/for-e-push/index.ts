@@ -262,7 +262,7 @@ async function handleRequest(req: Request) {
 
       const { data: schedule, error: scheduleError } = await service
         .from("schedules")
-        .select("schedule_id, creator_profile_id, creator_staff_id, start_date, start_time, end_time, title, deleted_at, is_cancelled")
+        .select("schedule_id, creator_profile_id, creator_staff_id, start_date, end_date, time_type, start_time, end_time, title, deleted_at, is_cancelled")
         .eq("schedule_id", scheduleId)
         .maybeSingle();
       if (scheduleError) throw scheduleError;
@@ -280,14 +280,14 @@ async function handleRequest(req: Request) {
       const { data: canWrite, error: permissionError } = await userClient.rpc("for_e_can_write_schedule_by_id", { target_schedule_id: scheduleId });
       if (permissionError || canWrite !== true) return json({ error: "Schedule notification not authorized." }, 403);
       const { data: recorded, error: eventError } = await service.from("push_schedule_events")
-        .select("event_id, actor_profile_id, event_type, occurred_at, claimed_at")
+        .select("event_id, actor_profile_id, event_type, occurred_at, claimed_at, changed_fields, previous_timing, previous_assignees")
         .eq("schedule_id", scheduleId)
         .order("occurred_at", { ascending: false })
         .order("event_id", { ascending: false })
         .limit(1)
         .maybeSingle();
       if (eventError) throw eventError;
-      if (!recorded || recorded.actor_profile_id !== user.id || recorded.event_type !== eventType ||
+      if (!recorded || recorded.actor_profile_id !== user.id || (recorded.event_type !== eventType && !(eventType === "updated" && recorded.event_type === "created")) ||
           recorded.claimed_at || Date.now() - Date.parse(recorded.occurred_at) > 5 * 60 * 1000 ||
           (eventType === "cancelled") !== Boolean(schedule.is_cancelled)) {
         return json({ ok: true, sent: 0, skipped: "no-current-unclaimed-event" });
@@ -301,6 +301,13 @@ async function handleRequest(req: Request) {
       if (claimError) throw claimError;
       if (!claim) return json({ ok: true, sent: 0, skipped: "already-claimed" });
 
+      const actualChanges: string[] = Array.isArray(recorded.changed_fields) ? [...recorded.changed_fields] : [];
+      if (Array.isArray(recorded.previous_assignees)) {
+        const current = [...new Set((assignees || []).filter((item: any) => item.staff_id && ["executor","follow_up","admin_notice"].includes(String(item.assignee_type || "executor"))).map((item: any) => String(item.staff_id) + ":" + String(item.assignee_type || "executor")))].sort();
+        const previous = [...recorded.previous_assignees].sort();
+        if (JSON.stringify(current) !== JSON.stringify(previous)) actualChanges.push("執行／通知人員");
+        if (eventType === "updated" && recorded.event_type === "updated" && !actualChanges.length) return json({ok:true,sent:0,skipped:"no-effective-change"});
+      }
       const staffIds = [...new Set((assignees || [])
         .filter((item: any) => ["executor", "follow_up", "admin_notice"].includes(String(item.assignee_type || "executor")))
         .map((item: any) => String(item.staff_id || ""))
@@ -347,9 +354,19 @@ async function handleRequest(req: Request) {
         : eventType === "updated"
           ? "您被指派的行程內容已有調整，請開啟 FOR-e 查看。"
           : "您被指派的行程已取消，請開啟 FOR-e 確認。";
+      const timingText = (row: any) => [
+        row.start_date, row.end_date && row.end_date !== row.start_date ? "～" + row.end_date : "",
+        row.start_time?.slice(0,5) || row.time_type || "", row.end_time ? "–" + row.end_time.slice(0,5) : ""
+      ].filter(Boolean).join(" ");
+      const changes = actualChanges;
+      const previous = recorded.previous_timing;
+      const bodyLines = [safeNotificationText(schedule.title, 100) || bodyText];
+      if (eventType === "updated" && changes.length) bodyLines.push("修改：" + changes.join("、"));
+      if (eventType === "updated" && previous) bodyLines.push("原：" + timingText(previous), "新：" + timingText(schedule));
+      else bodyLines.push(timingText(schedule));
       const payload = {
         title,
-        body: [safeNotificationText(schedule.title, 100) || bodyText, [dateText, schedule.start_time?.slice(0,5), schedule.end_time ? "–"+schedule.end_time.slice(0,5) : ""].filter(Boolean).join(" ")].filter(Boolean).join("\n"),
+        body: bodyLines.filter(Boolean).join("\n"),
         url: "/",
         tag: `for-e-event-${recorded.event_id}`,
         data: { scheduleId },
@@ -372,6 +389,7 @@ async function handleRequest(req: Request) {
           }
         }
       }));
+      console.info("FOR-e push result", JSON.stringify({ eventType, sent, failed, removed, eligible: eligible.length }));
       return json({ ok: true, sent, failed, removed, skipped: recipientIds.length - eligible.length });
     }
 
