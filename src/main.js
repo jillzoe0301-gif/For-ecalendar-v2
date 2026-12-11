@@ -2366,7 +2366,7 @@ async function openPushNotificationSettingsModal() {
 
 function notifySchedulePush(eventType = '', scheduleId = '', occurrenceDate = '') {
   if (!scheduleId || !['created', 'updated', 'cancelled'].includes(eventType)) return
-  supabase.functions.invoke(FOR_E_PUSH_FUNCTION, {
+  return supabase.functions.invoke(FOR_E_PUSH_FUNCTION, {
     body: { action: 'notify-schedule', eventType, scheduleId, occurrenceDate }
   }).then(({ error, data }) => {
     if (error || data?.error) console.warn('FOR-e 推播通知未送出，不影響行程儲存。', error || data.error)
@@ -11463,6 +11463,7 @@ async function saveEditedMeetingRoomSchedule(event, modal, originalRow) {
       note: `V002-1P-179 修改會議室預約與會部門 / 與會人員｜範圍：${editScope}`
     })
 
+    await notifySchedulePush('updated', scopedResult.editedScheduleId || originalRow.schedule_id, occurrenceDate)
     modal.remove()
     await refreshData()
     renderApp()
@@ -29320,6 +29321,7 @@ async function saveEditedFieldSchedule(event, modal, originalRow) {
       note: `V002-1P-258 修改外務行程｜範圍：${editScope}`
     })
 
+    await notifySchedulePush('updated', scopedResult.editedScheduleId || originalRow.schedule_id, editOccurrenceDate)
     modal.remove()
     await refreshData()
     saving = false
@@ -33388,7 +33390,7 @@ async function saveEditedSchedule(event, modal, originalRow) {
     note: `V002-1P-176 修改行程內容｜範圍：${editScope}`
   })
 
-  notifySchedulePush('updated', editedScheduleId, editOccurrenceDate)
+  await notifySchedulePush('updated', editedScheduleId, editOccurrenceDate)
 
   modal.remove()
   await refreshData()
