@@ -1,3 +1,4 @@
+import {linkedVisit,visitStyle,mountVisit} from './evaluation-visits.js'
 import { createClient } from '@supabase/supabase-js'
 import './style.css'
 import './overview-plan-a.css'
@@ -3505,6 +3506,7 @@ function canModifySchedule(row) {
 }
 
 function canCompleteSchedule(row) {
+  if(linkedVisit(row)&&!row.start_time)return false
   if (!currentProfile || !row) return false
   if (isNoCompletionControlSchedule(row)) return false
   const statusText = String(row.status || '').trim()
@@ -10220,6 +10222,7 @@ function isVehicleMaintenanceSchedule(row = {}) {
 }
 
 function getScheduleCardTitleText(row = {}) {
+  if(linkedVisit(row))return row.title
   const title = String(row.title || '').trim() || '-'
   if (isVehicleMaintenanceSchedule(row)) return title
   if (isMeetingRoomSchedule(row)) {
@@ -10343,6 +10346,7 @@ function getFactoryStationSimpleCardTitleText(row = {}) {
 }
 
 function getSimpleServiceGeneralCardSummary(row = {}) {
+  if(linkedVisit(row))return row.title
   if (isFactoryStationSchedule(row)) return getFactoryStationSimpleCardTitleText(row)
 
   const parts = []
@@ -15052,6 +15056,7 @@ function getScheduleColorKey(row) {
 }
 
 function getScheduleColor(row) {
+  if(linkedVisit(row))return row.start_time?'#4677DA':'#FFAB38'
   if (typeof isServiceFollowupTrackingViewer === 'function' && isServiceFollowupTrackingViewer(row, row?.__viewer_staff_id || currentProfile?.staff_id || '')) return '#F2C94C'
   const settings = getScheduleColorSettings()
   const key = getScheduleColorKey(row)
@@ -15094,6 +15099,7 @@ function darkenHexColor(color = '#334155', blackRatio = 0.42) {
 }
 
 function getScheduleColorInlineStyleByKey(colorKey = '', fallbackRow = null) {
+  if(linkedVisit(fallbackRow))return visitStyle(fallbackRow)
   const key = String(colorKey || '').trim() || (fallbackRow ? getScheduleColorKey(fallbackRow) : '服務行程')
   const settings = getScheduleColorSettings()
   const accentColor = key === '會議室預約' ? '#DFD3C3' : (settings[key] || (fallbackRow ? getScheduleColor(fallbackRow) : '#ffffff'))
@@ -26664,7 +26670,7 @@ function openScheduleDetail(scheduleId, occurrenceDate = '') {
       <div class="modal-actions schedule-view-modal-actions">
         <button type="button" class="secondary-btn" id="closeDetailBtn2">關閉</button>
         ${row.schedule_type === '醫療' && isMine(row) && row.status !== '取消' ? `<button type="button" class="secondary-btn" id="detailMedicalFollowBtn">回診資訊</button>` : ''}
-        ${canModifySchedule(row) && row.status !== '取消' ? `<button type="button" class="secondary-btn" id="detailEditBtn">修改行程</button>` : ''}
+        ${canModifySchedule(row) && !linkedVisit(row) && row.status !== '取消' ? `<button type="button" class="secondary-btn" id="detailEditBtn">修改行程</button>` : ''}
         ${canManageTodoNoteStatus(row) ? `<button type="button" class="primary-btn" id="detailTodoStatusBtn">修改狀態</button>` : ''}
         ${canPostponeTodoNoteSchedule(row) ? `<button type="button" class="secondary-btn" id="detailTodoPostponeBtn">延期</button>` : ''}
         ${isIncidentSchedule(row) && row.status !== '取消' && canManageIncidentAction(row) ? `<button type="button" class="primary-btn" id="detailIncidentNextFollowBtn">新增下次追蹤</button>` : ''}
@@ -26680,6 +26686,7 @@ function openScheduleDetail(scheduleId, occurrenceDate = '') {
   document.body.appendChild(modal)
   initSearchableChoicePanels(modal)
   bindIncidentTrackingEditButtons(modal)
+  if(linkedVisit(row)&&row.status!=='取消')void mountVisit(modal,row,supabase,escapeHtml,todayString(),async()=>{await refreshData();renderApp()})
   document.querySelector('#closeDetailBtn').addEventListener('click', () => modal.remove())
   document.querySelector('#closeDetailBtn2').addEventListener('click', () => modal.remove())
   modal.querySelectorAll('[data-copy-address]').forEach(element => {
@@ -32455,6 +32462,7 @@ function openMedicalFollowModal(scheduleId) {
 
 function openEditScheduleModal(scheduleId, occurrenceDate = '') {
   const row = schedules.find(item => item.schedule_id === scheduleId)
+  if(linkedVisit(row))return openScheduleDetail(scheduleId,occurrenceDate)
   if (!row) return
 
   if (!canModifySchedule(row)) {
