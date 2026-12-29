@@ -15,9 +15,9 @@ Deno.serve(async req=>{
   const profile=await read('evaluation_my_profile',{}).catch(()=>null)
   if(!['manager','developer','service_supervisor'].includes(profile?.role))return send({error:'請重新登入評鑑系統並確認權限'},403)
   const {action,year,target,items}=await req.json()
-  if(!Number.isInteger(year)||year<2000||year>2200||!['worker','employer'].includes(target)||!['list','book','preview'].includes(action))return send({error:'資料格式有誤'},400)
+  if(!Number.isInteger(year)||year<2000||year>2200||!['worker','employer'].includes(target)||!['list','book','preview','roster'].includes(action))return send({error:'資料格式有誤'},400)
   let rows=[]
-  if(action!=='list'){
+  if(action==='book'||action==='preview'){
    if(!Array.isArray(items)||items.length<1||items.length>12000)return send({error:'請縮小篩選範圍'},400)
    const ids=[...new Set(items.map(x=>x.id))]
    for(let i=0;i<ids.length;i+=250){
@@ -26,7 +26,9 @@ Deno.serve(async req=>{
    }
   }
   const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-  const result=await rpc(Deno.env.get('SUPABASE_URL')!,key,'Bearer '+key,'sync_evaluation_visits',{p:{action,year,target,items:rows,actor:profile.displayName,email:profile.email}})
+  const roster_data=await read('evaluation_visit_roster',{})
+  if(!roster_data)throw Error('roster not ready')
+  const result=await rpc(Deno.env.get('SUPABASE_URL')!,key,'Bearer '+key,'visit_watch_sync',{roster_data,p:{action,year,target,items:rows,actor:profile.displayName,email:profile.email}})
   return send({...result,stale:(items?.length||0)-rows.length})
  }catch(e){console.error('visit sync',e instanceof Error?e.message.slice(0,70):'error');return send({error:'行事曆未完成同步，請重新整理確認'},503)}
 })

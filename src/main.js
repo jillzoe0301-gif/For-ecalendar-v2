@@ -1,3 +1,4 @@
+import {watchTransfers} from './visit-transfer.js'
 import {linkedVisit,visitStyle,mountVisit} from './evaluation-visits.js'
 import { createClient } from '@supabase/supabase-js'
 import './style.css'
@@ -5322,6 +5323,7 @@ function saveRememberedLogin(email = '', password = '', remember = false) {
 
 
 function renderLogin() {
+  watchTransfers(supabase,null)
   const rememberedLogin = getRememberedLogin()
 
   document.querySelector('#app').innerHTML = `
@@ -7396,6 +7398,7 @@ function renderApp() {
     </section>
   `
 
+  watchTransfers(supabase,currentProfile,escapeHtml,async()=>{await refreshData();renderApp()})
   ensureMobileBottomNavViewportBinding()
   updateMyServiceRecordReminderUI()
   void refreshMyServiceRecordReminders()
