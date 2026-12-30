@@ -82,20 +82,37 @@ export function bindCalendarReassignment(root, options) {
     panel.className = 'calendar-reassign-dialog'
     panel.setAttribute('aria-labelledby', 'calendar-reassign-title')
     panel.innerHTML = `
-      <h3 id="calendar-reassign-title">轉派行程</h3>
-      <strong data-transfer-title></strong>
-      <p data-transfer-date></p>
-      <div class="calendar-reassign-people">
-        <div>原執行者<strong data-transfer-from></strong></div>
-        <span aria-hidden="true">→</span>
-        <label>新執行者<select data-transfer-to aria-label="新執行者"></select></label>
+      <header class="calendar-reassign-heading">
+        <h3 id="calendar-reassign-title">轉派行程</h3>
+        <button type="button" class="calendar-reassign-close" data-action="cancel" aria-label="關閉轉派視窗">×</button>
+      </header>
+      <div class="calendar-reassign-content">
+        <div class="calendar-reassign-summary">
+          <strong data-transfer-title></strong>
+          <p data-transfer-date></p>
+        </div>
+        <div class="calendar-reassign-people">
+          <div class="calendar-reassign-person">
+            <span class="calendar-reassign-label">原執行者</span>
+            <strong data-transfer-from></strong>
+          </div>
+          <span class="calendar-reassign-arrow" aria-hidden="true">→</span>
+          <label class="calendar-reassign-person">
+            <span class="calendar-reassign-label">接手同仁</span>
+            <select data-transfer-to aria-label="接手同仁"></select>
+          </label>
+        </div>
+        <label class="calendar-reassign-track">
+          <input type="checkbox" data-transfer-track>
+          <span>原執行者需追蹤</span>
+        </label>
+        <p class="calendar-reassign-hint">保留原行程日期與時間</p>
+        <p data-transfer-status role="status"></p>
       </div>
-      <label class="calendar-reassign-track"><input type="checkbox"> 原執行者需追蹤</label>
-      <p data-transfer-status role="status"></p>
-      <footer>
-        <button type="button" class="secondary-btn" data-action="cancel">取消</button>
-        <button type="button" class="secondary-btn" data-action="shared">共同執行</button>
-        <button type="button" class="primary-btn" data-action="transfer">確認轉派</button>
+      <footer class="calendar-reassign-actions">
+        <button type="button" data-action="cancel">取消</button>
+        <button type="button" data-action="shared">共同執行</button>
+        <button type="button" data-action="transfer">確認轉派</button>
       </footer>`
     panel.querySelector('[data-transfer-title]').textContent = source.row.title || '行程'
     panel.querySelector('[data-transfer-date]').textContent = [source.date, source.row.start_time?.slice(0, 5)].filter(Boolean).join(' ')
@@ -107,10 +124,10 @@ export function bindCalendarReassignment(root, options) {
     }
     receiverSelect.value = choices.has(drop.staffId) ? drop.staffId : ''
     const status = panel.querySelector('[data-transfer-status]')
-    const checkbox = panel.querySelector('input')
+    const checkbox = panel.querySelector('[data-transfer-track]')
     const shared = panel.querySelector('[data-action="shared"]')
     const transfer = panel.querySelector('[data-action="transfer"]')
-    status.textContent = drop.message || (receiverSelect.value ? '' : '請選擇同一天要轉派的同仁。')
+    status.textContent = drop.message || ''
 
     function updateActions() {
       const id = receiverSelect.value
@@ -123,6 +140,7 @@ export function bindCalendarReassignment(root, options) {
 
     receiverSelect.addEventListener('change', () => {
       status.textContent = ''
+      delete status.dataset.error
       updateActions()
     })
     updateActions()
@@ -142,12 +160,14 @@ export function bindCalendarReassignment(root, options) {
       const mode = action === 'shared' ? 'shared' : checkbox.checked ? 'track' : 'transfer'
       saving = true
       panel.querySelectorAll('button,input,select').forEach(control => { control.disabled = true })
+      delete status.dataset.error
       status.textContent = '正在儲存…'
       try {
         await options.save(source, receiver.staff_id, mode)
         panel.close()
         await options.refresh()
       } catch (error) {
+        status.dataset.error = 'true'
         status.textContent = error?.message || '轉派失敗，請重新整理後再試。'
       } finally {
         saving = false
