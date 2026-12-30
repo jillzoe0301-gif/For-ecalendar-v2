@@ -1,4 +1,5 @@
 import {watchTransfers} from './visit-transfer.js'
+import {bindCalendarReassignment} from './calendar-reassignment.js'
 import {linkedVisit,visitStyle,mountVisit} from './evaluation-visits.js'
 import { createClient } from '@supabase/supabase-js'
 import './style.css'
@@ -3980,7 +3981,8 @@ function getScheduleBaseVisibleStaffIds(row = {}, assigneeIds = [], notification
 function getSchedulePeopleDisplayConfig(schedule = {}, context = 'default', viewerStaffId = '') {
   const row = schedule || {}
   const assigneeData = getScheduleDirectAssigneeDisplayData(row)
-  const notificationIds = normalizeSchedulePeopleIds(getScheduleNotificationStaffIds(row))
+  const trackingIds = (row.schedule_assignees || []).filter(item => !item.deleted_at && item.assignee_type === 'follow_up').map(item => item.staff_id)
+  const notificationIds = normalizeSchedulePeopleIds([...getScheduleNotificationStaffIds(row), ...trackingIds])
   const creatorId = String(row.creator_staff_id || '').trim()
   const viewerId = String(viewerStaffId || currentProfile?.staff_id || '').trim()
   const visibleStaffIds = getScheduleBaseVisibleStaffIds(row, assigneeData.ids, notificationIds)
@@ -4345,7 +4347,7 @@ function getActiveAssigneeIds(row = {}) {
   }
 
   return (row.schedule_assignees || [])
-    .filter(item => !item.deleted_at && item.staff_id)
+    .filter(item => !item.deleted_at && item.staff_id && (item.assignee_type || 'executor') === 'executor')
     .map(item => item.staff_id)
 }
 
@@ -7399,6 +7401,33 @@ function renderApp() {
   `
 
   watchTransfers(supabase,currentProfile,escapeHtml,async()=>{await refreshData();renderApp()})
+  const transferSchedules = new Map(schedules.map(row => [row.schedule_id, row]))
+  const transferStaff = new Map([...allStaffList, ...staffList]
+    .filter(row => (row.status || '啟用') === '啟用' && !row.deleted_at)
+    .map(row => [row.staff_id, row]))
+  bindCalendarReassignment(document.querySelector('#app'), {
+    schedule: id => transferSchedules.get(id),
+    staff: id => transferStaff.get(id),
+    canReassign: (row, staffId, date) => canModifySchedule(row) && !linkedVisit(row)
+      && !row.deleted_at && !row.is_cancelled && !isCompletedSchedule(row)
+      && !isMeetingRoomSchedule(row) && !isLeaveOrReturnSchedule(row)
+      && !isFieldDayReminderSchedule(row) && !isAdministrativeReminderSchedule(row)
+      && !isStrictServiceReminderDisplayType(getServiceReminderTypeFromRow(row))
+      && getActiveAssigneeIds(row).includes(staffId) && scheduleMatchesDisplayDate(row, date),
+    async save(source, receiver, mode) {
+      const { data, error } = await supabase.rpc('for_e_reassign_calendar_schedule', {
+        schedule_id_in: source.row.schedule_id,
+        occurrence_in: source.date,
+        from_staff_in: source.staffId,
+        to_staff_in: receiver,
+        mode_in: mode,
+        expected_updated_at_in: source.row.updated_at || null
+      })
+      if (error) throw error
+      void notifySchedulePush('updated', data, source.date)
+    },
+    async refresh() { await refreshData(); renderApp() }
+  })
   ensureMobileBottomNavViewportBinding()
   updateMyServiceRecordReminderUI()
   void refreshMyServiceRecordReminders()
@@ -9539,6 +9568,7 @@ async function syncScheduleAssigneesSafely(scheduleId = '', staffIds = [], optio
       .from('schedule_assignees')
       .delete()
       .eq('schedule_id', scheduleId)
+      .eq('assignee_type', 'executor')
 
     if (deleteError) console.warn('清除舊行程人員失敗，將嘗試直接寫入。', deleteError)
   }
@@ -20735,14 +20765,10 @@ function getAutoFieldDayPromptRow(rows = [], dateKey = '') {
 }
 
 function renderAutoFieldDayReminderPrompt() {
-  const promptParts = splitPromptTypeTitle('外務日｜請勿安排其他行程')
   return `
     <div class="field-day-reminder-stack" aria-label="外務日提醒">
-      <div class="field-day-reminder-prompt is-auto-field-day" ${getFieldDayPromptColorStyleAttr()} title="外務日｜請勿安排其他行程">
-        <span class="field-day-reminder-badge">${escapeHtml(promptParts.type || '外務日')}</span>
-        <strong>
-          ${promptParts.title ? `<span class="prompt-title-line">${escapeHtml(promptParts.title)}</span>` : ''}
-        </strong>
+      <div class="field-day-reminder-prompt is-auto-field-day" ${getFieldDayPromptColorStyleAttr()} title="外務日｜勿排行程">
+        <span class="field-day-reminder-badge field-day-reminder-single">外務日｜勿排行程</span>
       </div>
     </div>
   `
@@ -20761,15 +20787,10 @@ function renderFieldDayReminderPrompt(rows = [], options = {}) {
         const promptActionAttr = canEdit
           ? `data-edit-field-day-reminder="${escapeHtml(row.schedule_id)}"`
           : `data-view-schedule="${escapeHtml(row.schedule_id)}"`
-        const promptTitle = canEdit ? `${getFieldDayReminderPromptText(row)}｜點擊進入修改 / 刪除` : getFieldDayReminderPromptText(row)
-
-        const promptParts = splitPromptTypeTitle(getFieldDayReminderPromptText(row))
+        const promptTitle = canEdit ? '外務日｜勿排行程｜點擊進入修改 / 刪除' : '外務日｜勿排行程'
         return `
           <div class="field-day-reminder-prompt" ${getFieldDayPromptColorStyleAttr()} title="${escapeHtml(promptTitle)}" ${promptActionAttr}>
-            <span class="field-day-reminder-badge">${escapeHtml(promptParts.type || '外務日')}</span>
-            <strong>
-              ${promptParts.title ? `<span class="prompt-title-line">${escapeHtml(promptParts.title)}</span>` : ''}
-            </strong>
+            <span class="field-day-reminder-badge field-day-reminder-single">外務日｜勿排行程</span>
           </div>
         `
       }).join('')}
