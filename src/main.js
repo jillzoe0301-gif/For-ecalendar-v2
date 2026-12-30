@@ -7406,6 +7406,7 @@ function renderApp() {
     .filter(row => (row.status || '啟用') === '啟用' && !row.deleted_at)
     .map(row => [row.staff_id, row]))
   bindCalendarReassignment(document.querySelector('#app'), {
+    sessionId: currentProfile?.profile_id || currentProfile?.staff_id,
     schedule: id => transferSchedules.get(id),
     staff: id => transferStaff.get(id),
     canReassign: (row, staffId, date) => ['主管', '管理員'].includes(getRoleName())
