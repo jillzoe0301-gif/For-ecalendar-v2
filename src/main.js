@@ -7408,7 +7408,8 @@ function renderApp() {
   bindCalendarReassignment(document.querySelector('#app'), {
     schedule: id => transferSchedules.get(id),
     staff: id => transferStaff.get(id),
-    canReassign: (row, staffId, date) => canModifySchedule(row) && !linkedVisit(row)
+    canReassign: (row, staffId, date) => ['主管', '管理員'].includes(getRoleName())
+      && canModifySchedule(row) && !linkedVisit(row)
       && !row.deleted_at && !row.is_cancelled && !isCompletedSchedule(row)
       && !isMeetingRoomSchedule(row) && !isLeaveOrReturnSchedule(row)
       && !isFieldDayReminderSchedule(row) && !isAdministrativeReminderSchedule(row)
