@@ -5783,13 +5783,9 @@ function getMeetingScheduleLoadOptions() {
 }
 
 function getSearchScheduleLoadOptions() {
-  const startDate = String(searchFilters.startDate || '').trim()
-  const endDate = String(searchFilters.endDate || '').trim()
-  const isStart = /^\d{4}-\d{2}-\d{2}$/.test(startDate)
-  const isEnd = /^\d{4}-\d{2}-\d{2}$/.test(endDate)
-  if (isStart && isEnd) return { scope: 'search-date-range', dateStart: startDate, dateEnd: endDate }
-  if (isStart) return { scope: 'search-date-range', dateStart: startDate, dateEnd: getDateKeyWithOffset(startDate, 120) }
-  if (isEnd) return { scope: 'search-date-range', dateStart: getDateKeyWithOffset(endDate, -120), dateEnd }
+  if (getScheduleSearchTerms().length || searchFilters.startDate || searchFilters.endDate) {
+    return { scope: 'search-all-dates' }
+  }
   return getPersonalPageScheduleLoadOptions('search')
 }
 
@@ -8729,45 +8725,60 @@ function normalizeText(value) {
   return String(value || '').toLowerCase().trim()
 }
 
-function matchesSearchFilters(row) {
-  const keyword = normalizeText(searchFilters.keyword)
-  const status = searchFilters.status
-  const category = searchFilters.category
-  const staffId = searchFilters.staffId
-  const startDate = searchFilters.startDate
-  const endDate = searchFilters.endDate
+function normalizeScheduleSearchText(value) {
+  return normalizeText(String(value ?? '').normalize('NFKC')).replace(/\s+/gu, ' ')
+}
 
-  if (status !== '全部' && row.status !== status) return false
+function getScheduleSearchTerms() {
+  return normalizeScheduleSearchText(searchFilters.keyword).split(' ').filter(Boolean)
+}
+
+function isCompletedSearchSchedule(row) {
+  return isCompletedSchedule(row) || ['已完成', '已結案'].includes(getScheduleStatusLabel(row))
+}
+
+function matchesSearchFilters(row, terms, { dateStart = '', dateEnd = '' } = {}) {
+  const { status, category, staffId } = searchFilters
+
   if (category !== '全部' && row.category !== category) return false
-
   if (staffId !== '全部' && !scheduleBelongsToStaff(row, staffId)) return false
+  if (status !== '全部' && isCompletedSearchSchedule(row) !== (status === '已完成')) return false
 
-  if (startDate && row.start_date < startDate) return false
-  if (endDate && row.start_date > endDate) return false
-
-  if (keyword) {
-    const haystack = normalizeText([
-      row.title,
-      row.description,
-      row.category,
-      row.schedule_type,
-      row.sub_type,
-      row.sub_type_note,
-      row.customer_name,
-      row.location_name,
-      row.address,
-      getAssigneeNames(row)
-    ].join(' '))
-    if (!haystack.includes(keyword)) return false
+  if (dateStart || dateEnd) {
+    const dates = row.__display_date_keys || getScheduleReadRange(row).dates
+    if (!dates.some(date => (!dateStart || date >= dateStart) && (!dateEnd || date <= dateEnd))) return false
   }
 
-  return true
+  if (!terms.length) return true
+
+  const searchableText = normalizeScheduleSearchText([
+    row.title,
+    row.description,
+    row.content,
+    row.category,
+    row.schedule_type,
+    row.sub_type,
+    row.sub_type_note,
+    row.customer_name,
+    row.location_name,
+    row.address,
+    row.creator_name || getScheduleStaffNameById(row.creator_staff_id, row),
+    getAssigneeNames(row)
+  ].join(' '))
+  return terms.every(term => searchableText.includes(term))
 }
 
 function getSearchResults() {
+  const terms = getScheduleSearchTerms()
+  const options = getSearchScheduleLoadOptions()
+  const dateRange = {
+    dateStart: searchFilters.startDate || options.dateStart,
+    dateEnd: searchFilters.endDate || options.dateEnd
+  }
+
   return sortScheduleRowsForDisplay(schedules
-    .filter(isSearchableSchedule)
-    .filter(row => matchesSearchFilters(row)), { dateFirst: true })
+    .filter(terms.length ? isVisibleSchedule : isSearchableSchedule)
+    .filter(row => matchesSearchFilters(row, terms, dateRange)), { dateFirst: true })
 }
 
 function buildOptionList(items, selected) {
@@ -8800,7 +8811,9 @@ function renderDesktopSearchTable(rows) {
       if (config.showCustomer && config.customerText) meta.push(config.customerText)
       if (config.showLocation && config.locationText) meta.push(config.locationText)
       if (config.showItem && config.itemText) meta.push(`項目：${config.itemText}`)
-      const status = !titleOnly && (config.showStatus || config.variant === 'meeting-room') ? config.statusText || '' : ''
+      const status = !titleOnly && (config.showStatus || config.variant === 'meeting-room')
+        ? (isCompletedSchedule(row) && config.statusText !== '已結案' ? '已完成' : config.statusText || '')
+        : ''
       return `<tr>
         <td class="dc-search-date">${escapeHtml(row.start_date || '-')}</td>
         <td>${escapeHtml(category)}</td>
@@ -8820,6 +8833,9 @@ function renderSearchResultList(rows, emptyText) {
     <div class="search-result-list">
       ${rows.map(row => {
         const displayConfig = getScheduleCardDisplayConfig(row, 'search')
+        const statusText = isCompletedSchedule(row) && displayConfig.statusText !== '已結案'
+          ? '已完成'
+          : displayConfig.statusText
         const isMaintenanceResult = isVehicleMaintenanceSchedule(row)
         const maintenanceReplacementText = isMaintenanceResult ? getVehicleMaintenanceReplacementCarText(row) : ''
         const resultTitle = displayConfig.variant === 'field'
@@ -8827,7 +8843,7 @@ function renderSearchResultList(rows, emptyText) {
           : displayConfig.summaryText || displayConfig.titleText || '-'
         const metaParts = []
 
-        if (displayConfig.showStatus && displayConfig.statusText) metaParts.push(displayConfig.statusText)
+        if (displayConfig.showStatus && statusText) metaParts.push(statusText)
         if (displayConfig.showAssignee && displayConfig.assigneeText && displayConfig.assigneeText !== '-') metaParts.push(displayConfig.assigneeText)
         if (isMaintenanceResult && maintenanceReplacementText) metaParts.push(`代步車：${maintenanceReplacementText}`)
         if (displayConfig.showCustomer && displayConfig.customerText) metaParts.push(displayConfig.customerText)
@@ -8835,9 +8851,9 @@ function renderSearchResultList(rows, emptyText) {
         if (displayConfig.showItem && displayConfig.itemText) metaParts.push(`項目：${displayConfig.itemText}`)
 
         const resultMeta = metaParts.filter(Boolean).join('｜')
-        const mobileResultMeta = (displayConfig.showStatus && displayConfig.statusText ? metaParts.slice(1) : metaParts).filter(Boolean).join('｜')
+        const mobileResultMeta = (displayConfig.showStatus && statusText ? metaParts.slice(1) : metaParts).filter(Boolean).join('｜')
         return `
-          <div class="search-result-row card-display-${escapeHtml(displayConfig.variant)} ${row.status === '已完成' ? 'is-completed' : ''} ${row.status === '取消' ? 'is-cancelled' : ''}">
+          <div class="search-result-row card-display-${escapeHtml(displayConfig.variant)} ${isCompletedSearchSchedule(row) ? 'is-completed' : ''} ${row.status === '取消' ? 'is-cancelled' : ''}">
             <div class="search-result-date">
               <strong>${escapeHtml(row.start_date || '-')}</strong>
               <span>${escapeHtml(formatTime(row))}</span>
@@ -8851,7 +8867,7 @@ function renderSearchResultList(rows, emptyText) {
             </div>
 
             <div class="search-result-action">
-              ${displayConfig.showStatus && displayConfig.statusText ? `<span class="mobile-search-result-status ${row.status === '已完成' ? 'is-completed-status' : ''}">${escapeHtml(displayConfig.statusText)}</span>` : ''}
+              ${displayConfig.showStatus && statusText ? `<span class="mobile-search-result-status ${isCompletedSearchSchedule(row) ? 'is-completed-status' : ''}">${escapeHtml(statusText)}</span>` : ''}
               <button class="small-secondary-btn" data-view-schedule="${row.schedule_id}">查看</button>
             </div>
           </div>
@@ -8863,6 +8879,7 @@ function renderSearchResultList(rows, emptyText) {
 
 function renderSearchPage() {
   const results = getSearchResults()
+  const completedCount = results.filter(isCompletedSearchSchedule).length
   const statusOptions = buildOptionList(['全部', '未完成', '已完成'], searchFilters.status)
   const categoryOptions = buildOptionList(['全部', ...new Set([...formCategories, '外務行程', '異況追蹤', '會議室預約'])], searchFilters.category)
 
@@ -8870,7 +8887,7 @@ function renderSearchPage() {
     <div class="page-toolbar mobile-list-toolbar">
       <div>
         <h3>行程搜尋</h3>
-        <p class="muted">搜尋已完成與未完成行程；已刪除 / 已取消行程不顯示。</p>
+        <p class="muted">輸入關鍵字即可搜尋所有日期的行程。起日與迄日可選填。</p>
       </div>
       <div class="toolbar-actions">
         <button class="secondary-btn" id="resetSearchBtn" aria-label="清除條件"><span class="desktop-list-title">清除條件</span><span class="mobile-list-title">清除</span></button>
@@ -8884,7 +8901,7 @@ function renderSearchPage() {
       <div class="mobile-search-keyword-row">
       <label class="search-keyword">
         關鍵字
-        <input name="keyword" value="${escapeHtml(searchFilters.keyword)}" placeholder="搜尋標題、客戶、地點、備註、人員">
+        <input name="keyword" value="${escapeHtml(searchFilters.keyword)}" placeholder="搜尋標題、內容、備註、客戶、地點或人員">
       </label>
       <button type="submit" class="primary-btn mobile-search-submit">搜尋</button>
       </div>
@@ -8930,11 +8947,11 @@ function renderSearchPage() {
         <span>搜尋結果</span>
       </div>
       <div class="summary-card">
-        <strong>${results.filter(row => row.status === '已完成').length}</strong>
+        <strong>${completedCount}</strong>
         <span>已完成</span>
       </div>
       <div class="summary-card">
-        <strong>${results.filter(row => row.status !== '已完成').length}</strong>
+        <strong>${results.length - completedCount}</strong>
         <span>未完成</span>
       </div>
     </div>
