@@ -97,10 +97,10 @@ export function bindCalendarReassignment(root, options) {
             <strong data-transfer-from></strong>
           </div>
           <span class="calendar-reassign-arrow" aria-hidden="true">→</span>
-          <label class="calendar-reassign-person">
-            <span class="calendar-reassign-label">接手同仁</span>
-            <select data-transfer-to aria-label="接手同仁"></select>
-          </label>
+          <div class="calendar-reassign-person">
+            <label class="calendar-reassign-label" for="calendar-reassign-recipient">接手同仁</label>
+            <select id="calendar-reassign-recipient" data-transfer-to></select>
+          </div>
         </div>
         <label class="calendar-reassign-track">
           <input type="checkbox" data-transfer-track>
