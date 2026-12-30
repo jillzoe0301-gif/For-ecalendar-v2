@@ -10168,7 +10168,7 @@ function renderDesktopFieldDetailTable(rows) {
             return `<tr class="dc-field-table-row ${result ? 'has-result' : ''}">
               <td><strong>${escapeHtml(row.start_date || '-')}</strong>${time ? `<small>${escapeHtml(time)}</small>` : ''}</td>
               <td>${escapeHtml(people.assigneeText || '-')}</td>
-              <td><strong>${escapeHtml(purpose)}</strong>${reminders.length ? `<div class="field-detail-badges">${reminders.map(item => `<span class="field-special-badge">${renderFieldSpecialReminderIcon(item)} ${escapeHtml(getFieldSpecialReminderDisplay(item))}</span>`).join('')}</div>` : ''}</td>
+              <td><strong>${escapeHtml(purpose)}</strong>${reminders.length ? `<div class="field-detail-badges">${reminders.map(renderFieldSpecialReminderBadge).join('')}</div>` : ''}</td>
               <td><strong>${escapeHtml(location)}</strong>${title && title !== '-' && title !== location ? `<small>${escapeHtml(title)}</small>` : ''}
                 <div class="field-location-meta">${row.address ? `<small class="copyable-address-text field-detail-address-copy" data-copy-card-address="${escapeHtml(row.address)}" title="點擊複製地址">${escapeHtml(row.address)}</small>` : ''}
                   ${result ? renderFieldResultReminder(row, true) : ''}</div></td>
@@ -10216,7 +10216,7 @@ function renderFieldDetailList(rows) {
               </div>
               
               ${row.description?.trim() ? `<div class="field-description-text">內容：${escapeHtml(row.description.trim())}</div>` : ''}
-              ${specialReminders.length ? `<div class="field-detail-badges">${specialReminders.map(item => `<span class="field-special-badge">${renderFieldSpecialReminderIcon(item)} ${escapeHtml(getFieldSpecialReminderDisplay(item))}</span>`).join('')}</div>` : ''}
+              ${specialReminders.length ? `<div class="field-detail-badges">${specialReminders.map(renderFieldSpecialReminderBadge).join('')}</div>` : ''}
               ${result ? renderFieldResultReminder(row, true) : ''}
             </div>
 
@@ -28705,13 +28705,20 @@ function renderFieldResultBadge(row) {
   return `<span class="field-result-badge">${escapeHtml(result)}</span>`
 }
 
+function renderFieldSpecialReminderBadge(value) {
+  const label = getFieldSpecialReminderDisplay(value)
+  const tones = { '必送件': 'required', '急件': 'urgent', '無法更換人員': 'fixed-staff' }
+  const tone = Object.hasOwn(tones, label) ? tones[label] : 'custom'
+  return `<span class="field-special-badge" data-field-reminder-tone="${tone}">${escapeHtml(label)}</span>`
+}
+
 function renderFieldSpecialReminderBadges(row) {
   const reminders = getFieldSpecialRemindersFromRow(row)
   if (!reminders.length) return ''
 
   return `
     <span class="field-special-badges">
-      ${reminders.map(item => `<span class="field-special-badge">${renderFieldSpecialReminderIcon(item)} ${escapeHtml(getFieldSpecialReminderDisplay(item))}</span>`).join('')}
+      ${reminders.map(renderFieldSpecialReminderBadge).join('')}
     </span>
   `
 }
