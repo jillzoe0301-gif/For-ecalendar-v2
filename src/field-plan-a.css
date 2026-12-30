@@ -229,3 +229,40 @@ body #app :is(.week-schedule-card, .field-week-schedule-card) .field-special-bad
   align-items: center;
   gap: 4px;
 }
+
+/* 共用行程總覽與外務頁面的精簡卡片及日期格樣式。 */
+#app .calendar-leave-card.field-entry-card {
+  margin: 0 0 4px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--day-accent, #BFDDF0) 32%, white) !important;
+  box-shadow: none !important;
+}
+#app .calendar-leave-card .field-entry-line,
+#app .calendar-leave-card .field-entry-title {
+  min-width: 0 !important;
+  height: auto !important;
+}
+#app .calendar-meeting-card.field-entry-card .calendar-meeting-room {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #5f6878;
+  font-size: .88em;
+  line-height: 1.4;
+}
+#app :is(.week-day-cell, .field-week-day-cell, .month-day-cell):is(.is-leave-day, .is-return-day, .has-continuation-mark):not(.is-holiday, .is-today) {
+  background: color-mix(in srgb, var(--day-accent, #BFDDF0) 13%, white) !important;
+  box-shadow: none !important;
+}
+#app :is(.week-day-cell, .field-week-day-cell, .month-day-cell).is-today:is(.is-leave-day, .is-return-day, .has-continuation-mark) {
+  outline: none !important;
+  box-shadow: inset 0 0 0 1px var(--calendar-today-line, #5170ff) !important;
+}
+#app :is(.field-week-day-cell, .field-personal-month-calendar .month-day-cell).is-today {
+  --calendar-today-line: #FAAB78;
+}
+#app :is(.week-day-cell, .field-week-day-cell, .month-day-cell).is-today:is(.is-leave-day, .is-return-day, .has-continuation-mark)::after {
+  border-width: 0 !important;
+}
