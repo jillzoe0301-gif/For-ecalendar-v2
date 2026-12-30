@@ -332,15 +332,45 @@ html body:not(.force-desktop-mode) #app .mobile-calendar-b .field-calendar-scope
 /* Desktop calendar cards share a single readable font size; zoom scales the
    whole table uniformly. Keep icon dimensions and color/status treatments. */
 @media (min-width:769px) and (pointer:fine) {
- #app :is(table.week-overview-table,table.field-week-table,table.meeting-week-table,table.meeting-room-table) :is(.week-schedule-card,.field-week-schedule-card,.meeting-room-card,.meeting-room-overview-card,.meeting-week-schedule-card,.field-entry-card,.leave-return-day-mark,.field-leave-return-prompt,.field-training-calendar-prompt,.continuation-day-mark,.return-reminder-day-mark,.administrative-reminder-day-mark,.field-day-reminder-prompt,.birthday-card,.field-birthday-card) {
+ #app :is(table.week-overview-table,table.field-week-table,table.meeting-week-table,table.meeting-room-table) :is(.week-schedule-card,.field-week-schedule-card,.meeting-room-card,.meeting-room-overview-card,.meeting-week-schedule-card,.field-entry-card,.leave-return-day-mark,.field-leave-return-prompt,.field-training-calendar-prompt,.continuation-day-mark,.return-reminder-day-mark,.administrative-reminder-day-mark,.field-day-reminder-prompt,.birthday-card,.field-birthday-card):not(.calendar-meeting-card) {
   --fore-desktop-card-font:16px;
   font-size:var(--fore-desktop-card-font)!important;
   line-height:1.4!important;
  }
- #app :is(table.week-overview-table,table.field-week-table,table.meeting-week-table,table.meeting-room-table) :is(.week-schedule-card,.field-week-schedule-card,.meeting-room-card,.meeting-room-overview-card,.meeting-week-schedule-card,.field-entry-card,.leave-return-day-mark,.field-leave-return-prompt,.field-training-calendar-prompt,.continuation-day-mark,.return-reminder-day-mark,.administrative-reminder-day-mark,.field-day-reminder-prompt,.birthday-card,.field-birthday-card) :is(span,strong,small,b,em,div,p,time):not(:is(.simple-field-schedule-icon,.field-special-icon,[class*="icon"],svg,svg *)) {
+ #app :is(table.week-overview-table,table.field-week-table,table.meeting-week-table,table.meeting-room-table) :is(.week-schedule-card,.field-week-schedule-card,.meeting-room-card,.meeting-room-overview-card,.meeting-week-schedule-card,.field-entry-card,.leave-return-day-mark,.field-leave-return-prompt,.field-training-calendar-prompt,.continuation-day-mark,.return-reminder-day-mark,.administrative-reminder-day-mark,.field-day-reminder-prompt,.birthday-card,.field-birthday-card):not(.calendar-meeting-card) :is(span,strong,small,b,em,div,p,time):not(:is(.simple-field-schedule-icon,.field-special-icon,[class*="icon"],svg,svg *)) {
   font-size:var(--fore-desktop-card-font,16px)!important;
   line-height:1.4!important;
  }
+}
+
+/* Three-line calendar meeting card. Preserve full room name on its own row. */
+#app .calendar-meeting-card.card-display-meeting-room {
+  display:flex!important; flex-direction:column!important; align-items:stretch!important;
+  justify-content:flex-start!important; gap:3px!important; min-height:0!important;
+  height:auto!important; max-height:none!important; padding:7px 8px!important;
+  border:1px solid #dcdee6!important; border-radius:6px!important;
+  box-shadow:none!important; text-align:left!important;
+}
+#app .calendar-meeting-card.card-display-meeting-room:not(.is-completed,.is-ended,.ended-case,.for-e-v278-meeting-room-past-gray,.is-cancelled) {
+  background:#fbfbfd!important;
+}
+#app .calendar-meeting-card.card-display-meeting-room > :is(.calendar-meeting-title,.calendar-meeting-time,.calendar-meeting-room) {
+  display:block!important; min-width:0!important; max-width:100%!important;
+  margin:0!important; padding:0!important; line-height:1.3!important;
+  text-align:left!important; white-space:normal!important; overflow-wrap:anywhere!important;
+  overflow:visible!important; text-overflow:clip!important;
+}
+#app .calendar-meeting-card.card-display-meeting-room > .calendar-meeting-title {
+  font-size:14px!important; font-weight:750!important;
+}
+#app .calendar-meeting-card.card-display-meeting-room > :is(.calendar-meeting-time,.calendar-meeting-room) {
+  font-size:12px!important; font-weight:550!important;
+}
+#app .calendar-meeting-card.card-display-meeting-room:not(.is-completed,.is-ended,.ended-case,.for-e-v278-meeting-room-past-gray,.is-cancelled) > .calendar-meeting-title { color:#282a3c!important; }
+#app .calendar-meeting-card.card-display-meeting-room:not(.is-completed,.is-ended,.ended-case,.for-e-v278-meeting-room-past-gray,.is-cancelled) > :is(.calendar-meeting-time,.calendar-meeting-room) { color:#666279!important; }
+#app .calendar-meeting-card.card-display-meeting-room > .calendar-meeting-time { font-variant-numeric:tabular-nums; }
+#app table:is(.week-overview-table,.field-week-table,.meeting-week-table,.meeting-room-table) button.calendar-meeting-card.card-display-meeting-room {
+  border-left-width:1px!important;
 }
 `;
 const style=document.createElement('style'); style.id='for-e-calendar-options-1-3fe'; style.textContent=css; document.head.append(style);
@@ -1035,7 +1065,7 @@ function updateFilters(){
 function updateMeetingCardPresentation(table){
  const cards=table.querySelectorAll('.meeting-room-overview-card,.meeting-room-card,.card-display-meeting-room');
  for(const card of cards){
-  if(card.closest('table')!==table)continue;
+  if(card.closest('table')!==table||card.classList.contains('calendar-meeting-card'))continue;
   const room=card.querySelector('.meeting-room-overview-room,.meeting-room-room-line,.meeting-room-name');
   if(!room)continue;
   const usable=el=>el!==room&&!el.contains(room)&&!room.contains(el)&&!el.matches('.meeting-room-name,.meeting-room-room-line,.week-card-time,.for-e-card-time,.meeting-room-time')&&clean(el.textContent);
