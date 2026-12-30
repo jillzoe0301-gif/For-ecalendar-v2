@@ -258,11 +258,21 @@ body #app :is(.week-schedule-card, .field-week-schedule-card) .field-special-bad
 }
 #app :is(.week-day-cell, .field-week-day-cell, .month-day-cell).is-today:is(.is-leave-day, .is-return-day, .has-continuation-mark) {
   outline: none !important;
-  box-shadow: inset 0 0 0 1px var(--calendar-today-line, #5170ff) !important;
-}
-#app :is(.field-week-day-cell, .field-personal-month-calendar .month-day-cell).is-today {
-  --calendar-today-line: #FAAB78;
+  box-shadow: inset 0 0 0 1px #5170ff !important;
 }
 #app :is(.week-day-cell, .field-week-day-cell, .month-day-cell).is-today:is(.is-leave-day, .is-return-day, .has-continuation-mark)::after {
+  border-width: 0 !important;
+}
+
+/* 外務日期以淡底區分，今日以日期標籤提示。 */
+#app :is(.week-day-cell, .field-week-day-cell, .month-day-cell).is-field-day:not(.is-today, .is-holiday) {
+  box-shadow: none !important;
+}
+#app :is(.field-week-table thead th, .field-week-day-cell, .field-personal-month-calendar .month-day-cell).is-today {
+  border-color: var(--border, #e5e7eb) !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+#app .field-week-table .field-week-day-cell.is-today::after {
   border-width: 0 !important;
 }
