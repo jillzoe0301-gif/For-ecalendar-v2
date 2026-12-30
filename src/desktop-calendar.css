@@ -788,7 +788,9 @@
 .calendar-reassign-dialog h3 { margin:0 0 14px; }
 .calendar-reassign-dialog > p { margin:4px 0 12px; }
 .calendar-reassign-people { display:grid; grid-template-columns:1fr auto 1fr; gap:10px; align-items:center; margin:12px 0; }
-.calendar-reassign-people > div { padding:8px 10px; border:1px solid #dedfed; border-radius:7px; background:#f8f8fc; }
+.calendar-reassign-people > :is(div,label) { display:block; min-width:0; padding:8px 10px; border:1px solid #dedfed; border-radius:7px; background:#f8f8fc; }
+.calendar-reassign-people select { width:100%; min-width:0; max-width:100%; margin-top:4px; }
+.calendar-reassign-dialog [data-transfer-status] { min-height:1.35em; }
 .calendar-reassign-people strong { display:block; margin-top:4px; overflow-wrap:anywhere; }
 .calendar-reassign-track { display:flex; align-items:center; gap:8px; min-height:36px; }
 .calendar-reassign-dialog footer { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
