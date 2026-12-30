@@ -765,10 +765,11 @@
 }
 
 /* Keep the short field-day warning on one line at every calendar scale. */
-#app .layout .field-day-reminder-prompt.for-e-reminder-palette > .field-day-reminder-single,
-#app .layout .field-day-reminder-prompt > .field-day-reminder-single {
-  display:block!important; white-space:nowrap!important; overflow-wrap:normal!important;
-  word-break:keep-all!important; font-size:min(1em, 14px)!important; line-height:1.35!important;
+#app .layout .field-day-reminder-prompt.for-e-reminder-palette > span.field-day-reminder-single,
+#app .layout .field-day-reminder-prompt > span.field-day-reminder-single {
+  display:block!important; width:auto!important; min-width:0!important; max-width:100%!important;
+  white-space:nowrap!important; overflow-wrap:normal!important; word-break:keep-all!important;
+  text-overflow:clip!important; font-size:13px!important; line-height:1.35!important;
 }
 #app .calendar-transfer-tracker { display:block; color:#505d99; font-size:12px; font-weight:700; }
 @media (min-width:769px) and (pointer:fine) {
