@@ -2,7 +2,7 @@ const desktop = matchMedia('(min-width: 769px)')
 const dragDistance = 8
 const cellSelector = '[data-staff-id]:is([data-week-date],[data-field-date])'
 const cardSelector = 'button[data-view-schedule]'
-let unbind = () => {}
+let binding = null
 let transferPointer = null
 
 export function ownsCalendarReassignmentPointer(pointerId) {
@@ -10,11 +10,15 @@ export function ownsCalendarReassignmentPointer(pointerId) {
 }
 
 export function bindCalendarReassignment(root, options) {
-  unbind()
+  if (binding && (binding.root !== root || binding.sessionId !== options.sessionId)) {
+    binding.unbind()
+    binding = null
+  }
   if (!root) return
   for (const cell of root.querySelectorAll(cellSelector)) {
     const staffId = cell.dataset.staffId
     for (const card of cell.querySelectorAll(cardSelector)) {
+      card.querySelector('.calendar-transfer-tracker')?.remove()
       const row = options.schedule(card.dataset.viewSchedule)
       const people = row?.schedule_assignees || []
       if (!people.some(item => item.staff_id === staffId && !item.deleted_at && item.assignee_type === 'follow_up')) continue
@@ -26,7 +30,13 @@ export function bindCalendarReassignment(root, options) {
       card.append(label)
     }
   }
+  if (binding) {
+    binding.options = options
+    return
+  }
   const controller = new AbortController()
+  const state = { root, options, sessionId: options.sessionId, unbind: null }
+  binding = state
   const { signal } = controller
   let gesture = null
   let ghost = null
@@ -34,6 +44,8 @@ export function bindCalendarReassignment(root, options) {
   let suppressClickUntil = 0
   let dialog = null
   let saving = false
+  let pendingDrop = null
+  let dropTimer = null
 
   function setTarget(next) {
     if (target === next) return
@@ -51,10 +63,20 @@ export function bindCalendarReassignment(root, options) {
     ghost = null
   }
 
-  function openTransfer(source, destination) {
+  function openTransfer(source, drop) {
     if (dialog?.open) return
-    const receiver = options.staff(destination.dataset.staffId)
-    if (!receiver) return
+    const { options } = state
+    const row = options.schedule(source.row.schedule_id)
+    if (!row || !options.canReassign(row, source.staffId, source.date)) {
+      window.alert('這筆行程已有異動，請重新整理後再轉派。')
+      return
+    }
+    const choices = new Map()
+    for (const cell of root.querySelectorAll(cellSelector)) {
+      const id = cell.dataset.staffId
+      const staff = options.staff(id)
+      if (staff && id !== source.staffId) choices.set(id, staff)
+    }
     dialog = document.createElement('dialog')
     const panel = dialog
     panel.className = 'calendar-reassign-dialog'
@@ -66,7 +88,7 @@ export function bindCalendarReassignment(root, options) {
       <div class="calendar-reassign-people">
         <div>原執行者<strong data-transfer-from></strong></div>
         <span aria-hidden="true">→</span>
-        <div>新執行者<strong data-transfer-to></strong></div>
+        <label>新執行者<select data-transfer-to aria-label="新執行者"></select></label>
       </div>
       <label class="calendar-reassign-track"><input type="checkbox"> 原執行者需追蹤</label>
       <p data-transfer-status role="status"></p>
@@ -78,14 +100,32 @@ export function bindCalendarReassignment(root, options) {
     panel.querySelector('[data-transfer-title]').textContent = source.row.title || '行程'
     panel.querySelector('[data-transfer-date]').textContent = [source.date, source.row.start_time?.slice(0, 5)].filter(Boolean).join(' ')
     panel.querySelector('[data-transfer-from]').textContent = options.staff(source.staffId)?.name || '原執行者'
-    panel.querySelector('[data-transfer-to]').textContent = receiver.name
+    const receiverSelect = panel.querySelector('[data-transfer-to]')
+    receiverSelect.add(new Option('請選擇同仁', ''))
+    for (const [id, staff] of choices) {
+      receiverSelect.add(new Option(staff.name, id))
+    }
+    receiverSelect.value = choices.has(drop.staffId) ? drop.staffId : ''
     const status = panel.querySelector('[data-transfer-status]')
     const checkbox = panel.querySelector('input')
     const shared = panel.querySelector('[data-action="shared"]')
-    const alreadyExecutor = (source.row.schedule_assignees || []).some(
-      item => item.staff_id === receiver.staff_id && !item.deleted_at && item.assignee_type === 'executor'
-    )
-    shared.disabled = alreadyExecutor
+    const transfer = panel.querySelector('[data-action="transfer"]')
+    status.textContent = drop.message || (receiverSelect.value ? '' : '請選擇同一天要轉派的同仁。')
+
+    function updateActions() {
+      const id = receiverSelect.value
+      const alreadyExecutor = (row.schedule_assignees || []).some(
+        item => item.staff_id === id && !item.deleted_at && item.assignee_type === 'executor'
+      )
+      shared.disabled = saving || !id || alreadyExecutor
+      transfer.disabled = saving || !id
+    }
+
+    receiverSelect.addEventListener('change', () => {
+      status.textContent = ''
+      updateActions()
+    })
+    updateActions()
     panel.addEventListener('cancel', event => {
       if (saving) event.preventDefault()
     })
@@ -97,9 +137,11 @@ export function bindCalendarReassignment(root, options) {
       const action = event.target.closest('button[data-action]')?.dataset.action
       if (!action || saving) return
       if (action === 'cancel') { panel.close(); return }
+      const receiver = choices.get(receiverSelect.value)
+      if (!receiver) return
       const mode = action === 'shared' ? 'shared' : checkbox.checked ? 'track' : 'transfer'
       saving = true
-      panel.querySelectorAll('button,input').forEach(control => { control.disabled = true })
+      panel.querySelectorAll('button,input,select').forEach(control => { control.disabled = true })
       status.textContent = '正在儲存…'
       try {
         await options.save(source, receiver.staff_id, mode)
@@ -109,8 +151,8 @@ export function bindCalendarReassignment(root, options) {
         status.textContent = error?.message || '轉派失敗，請重新整理後再試。'
       } finally {
         saving = false
-        panel.querySelectorAll('button,input').forEach(control => { control.disabled = false })
-        shared.disabled = alreadyExecutor
+        panel.querySelectorAll('button,input,select').forEach(control => { control.disabled = false })
+        updateActions()
       }
     })
     document.body.append(panel)
@@ -119,7 +161,7 @@ export function bindCalendarReassignment(root, options) {
 
   const cellDate = cell => cell?.dataset.weekDate || cell?.dataset.fieldDate
   function activateDrag(source, x, y) {
-    if (gesture !== source || !source.card.isConnected || source.active) return
+    if (gesture !== source || source.active) return
     clearTimeout(source.timer)
     source.active = true
     ghost = document.createElement('div')
@@ -133,13 +175,36 @@ export function bindCalendarReassignment(root, options) {
     ghost.style.transform = 'translate(' + (x + 12) + 'px,' + (y + 12) + 'px)'
   }
 
-  function destinationAt(x, y, source) {
-    const cell = document.elementFromPoint(x, y)?.closest(cellSelector)
-    return cell && root.contains(cell) && cellDate(cell) === source.date
-      && cell.dataset.staffId !== source.staffId && options.staff(cell.dataset.staffId) ? cell : null
+  function findDropCell(event) {
+    const nodes = [...document.elementsFromPoint(event.clientX, event.clientY), event.target]
+    for (const node of nodes) {
+      const cell = node?.closest?.(cellSelector)
+      if (cell && root.contains(cell)) return cell
+    }
+    return null
+  }
+
+  function getDrop(event, source) {
+    const cell = findDropCell(event)
+    if (!cell) return { message: '沒有抓到同仁的行程格，請從下方選擇。' }
+    if (cellDate(cell) !== source.date) return { message: '轉派會保留原日期，請選擇接手同仁。' }
+    const staffId = cell.dataset.staffId
+    if (staffId === source.staffId) return { message: '請選擇另一位同仁。' }
+    if (!state.options.staff(staffId)) return { message: '這個格子無法轉派，請選擇其他同仁。' }
+    return { cell, staffId }
+  }
+
+  function finishDrop() {
+    if (!pendingDrop) return
+    clearTimeout(dropTimer)
+    const { source, drop } = pendingDrop
+    pendingDrop = null
+    openTransfer(source, drop)
   }
   root.addEventListener('pointerdown', event => {
-    if (!desktop.matches || event.pointerType !== 'mouse' || event.button !== 0 || dialog?.open) return
+    if (!desktop.matches || event.pointerType !== 'mouse' || event.button !== 0 || dialog?.open || pendingDrop) return
+    suppressClickUntil = 0
+    const { options } = state
     const card = event.target.closest(cardSelector)
     const cell = card?.closest(cellSelector)
     if (!cell) return
@@ -167,17 +232,19 @@ export function bindCalendarReassignment(root, options) {
     if (!gesture.active) return
     event.preventDefault()
     moveGhost(event.clientX, event.clientY)
-    setTarget(destinationAt(event.clientX, event.clientY, gesture))
+    setTarget(getDrop(event, gesture).cell || null)
   }, { capture: true, signal, passive: false })
   window.addEventListener('pointerup', event => {
     if (!gesture || event.pointerId !== gesture.pointer) return
     const source = gesture
-    const destination = source.active ? destinationAt(event.clientX, event.clientY, source) : null
+    const drop = source.active ? getDrop(event, source) : null
     clearGesture()
-    if (!source.active) return
+    if (!drop) return
+    event.preventDefault()
     suppressClickUntil = performance.now() + 400
-    if (destination) openTransfer(source, destination)
-  }, { signal })
+    pendingDrop = { source, drop }
+    dropTimer = setTimeout(finishDrop, 50)
+  }, { capture: true, signal })
   window.addEventListener('pointercancel', clearGesture, { signal })
   window.addEventListener('blur', clearGesture, { signal })
   window.addEventListener('keydown', event => {
@@ -187,7 +254,14 @@ export function bindCalendarReassignment(root, options) {
     if (performance.now() < suppressClickUntil) {
       event.preventDefault()
       event.stopImmediatePropagation()
+      finishDrop()
     }
   }, { capture: true, signal })
-  unbind = () => { controller.abort(); clearGesture(); dialog?.close() }
+  state.unbind = () => {
+    controller.abort()
+    clearGesture()
+    clearTimeout(dropTimer)
+    pendingDrop = null
+    dialog?.close()
+  }
 }
