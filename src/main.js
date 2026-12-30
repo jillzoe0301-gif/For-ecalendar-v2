@@ -10863,13 +10863,11 @@ function shouldGrayMeetingRoomCardOnDate(row = {}, dateKey = '') {
 }
 
 function renderCalendarMeetingContent(row, displayConfig) {
-  const time = getCardTimeText(row)
-    .replace(/^(上午|下午)\s+(?=\d{1,2}:\d{2})/, '')
-    .replace(/(\d{2}:\d{2})-(?=\d{2}:\d{2})/, '$1–')
+  const time = renderCardTime(row, 'week-card-time')
   const room = displayConfig.roomName || '會議室'
   return `
-    <strong class="calendar-meeting-title">${escapeHtml(displayConfig.titleText || '會議')}</strong>
-    ${time ? `<span class="calendar-meeting-time">${escapeHtml(time)}</span>` : ''}
+    ${time ? `<div class="for-e-card-head-row">${time}</div>` : ''}
+    <strong class="for-e-card-title simple-service-general-title">${escapeHtml(displayConfig.titleText || '會議')}</strong>
     <span class="calendar-meeting-room">${escapeHtml(room)}</span>
   `
 }
