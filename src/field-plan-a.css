@@ -173,3 +173,59 @@
   max-width: 100%;
   text-align: left !important;
 }
+
+/* Compact text labels for field reminders in calendar cards and detail lists. */
+body span.field-special-badge[data-field-reminder-tone],
+#app .field-special-badges > span.field-special-badge[data-field-reminder-tone] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: fit-content !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  min-height: 20px !important;
+  padding: 2px 6px !important;
+  box-sizing: border-box !important;
+  border: 1px solid var(--field-tag-border, #DADDE5) !important;
+  border-radius: 5px !important;
+  background: var(--field-tag-bg, #F1F2F6) !important;
+  color: var(--field-tag-text, #505969) !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  line-height: 1.25 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  box-shadow: none !important;
+}
+
+.field-special-badge[data-field-reminder-tone="required"] {
+  --field-tag-bg: #F8EEE5;
+  --field-tag-border: #E3C8B4;
+  --field-tag-text: #864924;
+}
+
+.field-special-badge[data-field-reminder-tone="urgent"] {
+  --field-tag-bg: #F8E8E8;
+  --field-tag-border: #E7C3C8;
+  --field-tag-text: #913B47;
+}
+
+.field-special-badge[data-field-reminder-tone="fixed-staff"] {
+  --field-tag-bg: #EDF0F7;
+  --field-tag-border: #CAD3E3;
+  --field-tag-text: #4E5C77;
+}
+
+body #app :is(.week-schedule-card, .field-week-schedule-card) .field-special-badges > span.field-special-badge[data-field-reminder-tone] {
+  color: var(--field-tag-text, #505969) !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  line-height: 1.25 !important;
+}
+
+.field-detail-badges:has(> [data-field-reminder-tone]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
