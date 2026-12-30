@@ -10862,6 +10862,18 @@ function shouldGrayMeetingRoomCardOnDate(row = {}, dateKey = '') {
   return (typeof isPastOccurrenceTime === 'function') ? isPastOccurrenceTime(row, targetDate) : false
 }
 
+function renderCalendarMeetingContent(row, displayConfig) {
+  const time = getCardTimeText(row)
+    .replace(/^(上午|下午)\s+(?=\d{1,2}:\d{2})/, '')
+    .replace(/(\d{2}:\d{2})-(?=\d{2}:\d{2})/, '$1–')
+  const room = displayConfig.roomName || '會議室'
+  return `
+    <strong class="calendar-meeting-title">${escapeHtml(displayConfig.titleText || '會議')}</strong>
+    ${time ? `<span class="calendar-meeting-time">${escapeHtml(time)}</span>` : ''}
+    <span class="calendar-meeting-room">${escapeHtml(room)}</span>
+  `
+}
+
 function renderMeetingRoomCard(row, occurrenceDate = '') {
   const displayConfig = getScheduleCardDisplayConfig({ ...row, __occurrence_date: occurrenceDate || row.__occurrence_date || row.start_date }, 'meeting-room')
   const occurrenceAttr = occurrenceDate ? ` data-occurrence-date="${escapeHtml(occurrenceDate)}"` : ''
@@ -10869,12 +10881,8 @@ function renderMeetingRoomCard(row, occurrenceDate = '') {
   const meetingOccurrenceCompletedClass = shouldGrayMeetingRoomCardOnDate(row, meetingOccurrenceDate) ? 'is-completed' : ''
 
   return `
-    <button type="button" class="meeting-room-card card-display-meeting-room ${meetingOccurrenceCompletedClass} ${getAlertItemClass(row)}" style="${getScheduleColorInlineStyle(row)}" data-view-schedule="${row.schedule_id}"${occurrenceAttr}>
-      <div class="for-e-card-head-row meeting-room-card-head">
-        ${renderCardTime(row, 'meeting-room-time')}
-      </div>
-      ${renderMeetingRoomNameLines(displayConfig.roomName || '會議室', 'meeting-room-room-line meeting-room-name')}
-      <span class="for-e-card-title meeting-room-preview meeting-title">${escapeHtml(displayConfig.titleText || '-')}</span>
+    <button type="button" class="meeting-room-card card-display-meeting-room calendar-meeting-card ${meetingOccurrenceCompletedClass} ${getAlertItemClass(row)}" style="${getScheduleColorInlineStyle(row)}" data-view-schedule="${row.schedule_id}"${occurrenceAttr}>
+      ${renderCalendarMeetingContent(row, displayConfig)}
     </button>
   `
 }
@@ -24069,12 +24077,8 @@ function renderWeekScheduleCard(row, occurrenceDate = '') {
     const completedClass = (typeof shouldGrayScheduleOnDate === 'function' && shouldGrayScheduleOnDate(rowForOccurrence, weekOccurrenceDate)) ? 'is-completed' : ''
     const occurrenceAttr = weekOccurrenceDate ? ` data-occurrence-date="${escapeHtml(weekOccurrenceDate)}"` : ''
     return `
-      <button type="button" class="week-schedule-card meeting-room-overview-card card-display-meeting-room ${completedClass} ${getAlertItemClass(rowForOccurrence)}" style="${getScheduleColorInlineStyle(rowForOccurrence)}" data-view-schedule="${rowForOccurrence.schedule_id}"${occurrenceAttr}>
-        <div class="for-e-card-head-row meeting-room-overview-head">
-          ${renderCardTime(rowForOccurrence, 'week-card-time')}
-          <span class="meeting-room-overview-room">${escapeHtml(displayConfig.roomName || '會議室')}</span>
-        </div>
-        <strong class="for-e-card-title">${escapeHtml(displayConfig.titleText || '-')}</strong>
+      <button type="button" class="week-schedule-card meeting-room-overview-card card-display-meeting-room calendar-meeting-card ${completedClass} ${getAlertItemClass(rowForOccurrence)}" style="${getScheduleColorInlineStyle(rowForOccurrence)}" data-view-schedule="${rowForOccurrence.schedule_id}"${occurrenceAttr}>
+        ${renderCalendarMeetingContent(rowForOccurrence, displayConfig)}
       </button>
     `
   }
