@@ -1,7 +1,13 @@
-const desktop = matchMedia('(min-width: 769px) and (pointer: fine)')
+const desktop = matchMedia('(min-width: 769px)')
+const dragDistance = 8
 const cellSelector = '[data-staff-id]:is([data-week-date],[data-field-date])'
 const cardSelector = 'button[data-view-schedule]'
 let unbind = () => {}
+let transferPointer = null
+
+export function ownsCalendarReassignmentPointer(pointerId) {
+  return transferPointer === pointerId
+}
 
 export function bindCalendarReassignment(root, options) {
   unbind()
@@ -39,6 +45,7 @@ export function bindCalendarReassignment(root, options) {
   function clearGesture() {
     if (gesture) clearTimeout(gesture.timer)
     gesture = null
+    transferPointer = null
     setTarget(null)
     ghost?.remove()
     ghost = null
@@ -111,6 +118,26 @@ export function bindCalendarReassignment(root, options) {
   }
 
   const cellDate = cell => cell?.dataset.weekDate || cell?.dataset.fieldDate
+  function activateDrag(source, x, y) {
+    if (gesture !== source || !source.card.isConnected || source.active) return
+    clearTimeout(source.timer)
+    source.active = true
+    ghost = document.createElement('div')
+    ghost.className = 'calendar-reassign-ghost'
+    ghost.textContent = source.row.title || '行程'
+    document.body.append(ghost)
+    moveGhost(x, y)
+  }
+
+  function moveGhost(x, y) {
+    ghost.style.transform = 'translate(' + (x + 12) + 'px,' + (y + 12) + 'px)'
+  }
+
+  function destinationAt(x, y, source) {
+    const cell = document.elementFromPoint(x, y)?.closest(cellSelector)
+    return cell && root.contains(cell) && cellDate(cell) === source.date
+      && cell.dataset.staffId !== source.staffId && options.staff(cell.dataset.staffId) ? cell : null
+  }
   root.addEventListener('pointerdown', event => {
     if (!desktop.matches || event.pointerType !== 'mouse' || event.button !== 0 || dialog?.open) return
     const card = event.target.closest(cardSelector)
@@ -123,36 +150,29 @@ export function bindCalendarReassignment(root, options) {
     clearGesture()
     const start = { row, card, staffId, date, pointer: event.pointerId, x: event.clientX, y: event.clientY, active: false }
     gesture = start
-    start.timer = setTimeout(() => {
-      if (gesture !== start || !card.isConnected) return
-      start.active = true
-      ghost = document.createElement('div')
-      ghost.className = 'calendar-reassign-ghost'
-      ghost.textContent = row.title || '行程'
-      document.body.append(ghost)
-      ghost.style.transform = 'translate(' + (start.x + 12) + 'px,' + (start.y + 12) + 'px)'
-    }, 320)
-  }, { signal })
-  root.addEventListener('dragstart', event => {
+    transferPointer = event.pointerId
+    start.timer = setTimeout(() => activateDrag(start, start.x, start.y), 320)
+  }, { capture: true, signal })
+  const preventNativeDrag = event => {
     if (gesture) event.preventDefault()
-  }, { signal })
+  }
+  root.addEventListener('dragstart', preventNativeDrag, { signal })
+  root.addEventListener('selectstart', preventNativeDrag, { signal })
 
   window.addEventListener('pointermove', event => {
     if (!gesture || event.pointerId !== gesture.pointer) return
-    if (!gesture.active) {
-      if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) > 8) clearGesture()
-      return
+    if (!gesture.active && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) >= dragDistance) {
+      activateDrag(gesture, event.clientX, event.clientY)
     }
+    if (!gesture.active) return
     event.preventDefault()
-    ghost.style.transform = 'translate(' + (event.clientX + 12) + 'px,' + (event.clientY + 12) + 'px)'
-    const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest(cellSelector)
-    setTarget(cell && root.contains(cell) && cellDate(cell) === gesture.date
-      && cell.dataset.staffId !== gesture.staffId && options.staff(cell.dataset.staffId) ? cell : null)
-  }, { signal, passive: false })
+    moveGhost(event.clientX, event.clientY)
+    setTarget(destinationAt(event.clientX, event.clientY, gesture))
+  }, { capture: true, signal, passive: false })
   window.addEventListener('pointerup', event => {
     if (!gesture || event.pointerId !== gesture.pointer) return
     const source = gesture
-    const destination = target
+    const destination = source.active ? destinationAt(event.clientX, event.clientY, source) : null
     clearGesture()
     if (!source.active) return
     suppressClickUntil = performance.now() + 400
