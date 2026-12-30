@@ -1,5 +1,5 @@
 import {watchTransfers} from './visit-transfer.js'
-import {bindCalendarReassignment} from './calendar-reassignment.js'
+import {bindCalendarReassignment, ownsCalendarReassignmentPointer} from './calendar-reassignment.js'
 import {linkedVisit,visitStyle,mountVisit} from './evaluation-visits.js'
 import { createClient } from '@supabase/supabase-js'
 import './style.css'
@@ -36081,6 +36081,7 @@ if (!window.__FOR_E_CALENDAR_DRAG_SCROLL_V313D_BOUND__) {
       }
     }
 
+    if (ownsCalendarReassignmentPointer(event.pointerId)) return
     if (event.button !== undefined && event.button !== 0) return
     const scroller = event.target?.closest?.(dragSelector)
     if (!scroller) return
