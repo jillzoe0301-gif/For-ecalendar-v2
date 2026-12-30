@@ -801,16 +801,29 @@
 .calendar-reassign-summary { padding:10px 12px; border-radius:8px; background:#f4f3f8; }
 .calendar-reassign-summary strong { display:block; font-size:14px; font-weight:700; overflow-wrap:anywhere; }
 .calendar-reassign-summary p { margin:3px 0 0; color:#656479; font-size:13px; font-variant-numeric:tabular-nums; }
-.calendar-reassign-people { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:10px; align-items:end; margin:13px 0 10px; }
-.calendar-reassign-dialog .calendar-reassign-person { display:grid; gap:4px; min-width:0; margin:0; }
+dialog.calendar-reassign-dialog .calendar-reassign-people {
+  display:grid; grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);
+  gap:5px; align-items:end; margin:13px 0 10px;
+}
+dialog.calendar-reassign-dialog .calendar-reassign-people > .calendar-reassign-person {
+  box-sizing:border-box; display:grid; gap:4px; width:100% !important; min-width:0 !important;
+  max-width:none !important; margin:0; padding:0; justify-self:stretch;
+}
+.calendar-reassign-people > .calendar-reassign-person:first-child { grid-column:1; grid-row:1; }
+.calendar-reassign-people > .calendar-reassign-person:last-child { grid-column:3; grid-row:1; }
 .calendar-reassign-label { color:#47455e; font-size:12px; font-weight:700; }
 .calendar-reassign-dialog :is([data-transfer-from], select[data-transfer-to]) {
-  box-sizing:border-box; display:flex; align-items:center; width:100%; min-width:0; min-height:36px;
+  box-sizing:border-box; display:flex; align-items:center; width:100% !important; min-width:0 !important;
+  max-width:100% !important; min-height:36px;
   margin:0; padding:6px 9px; border:1px solid #dad9e6; border-radius:7px;
   background:#fff; color:#252641; font:inherit; overflow-wrap:anywhere;
 }
 .calendar-reassign-dialog [data-transfer-from] { background:#f7f6fa; }
-.calendar-reassign-arrow { align-self:end; display:grid; place-items:center; height:36px; color:#6f6a86; }
+dialog.calendar-reassign-dialog .calendar-reassign-people > .calendar-reassign-arrow {
+  grid-column:2; grid-row:1; align-self:end; justify-self:center; display:grid; place-items:center;
+  box-sizing:border-box; width:22px !important; min-width:0 !important; max-width:22px !important;
+  height:36px; margin:0; padding:0; color:#6f6a86;
+}
 .calendar-reassign-dialog .calendar-reassign-track {
   display:inline-flex !important; flex-direction:row !important; align-items:center !important;
   justify-content:flex-start !important; width:auto !important; margin:0 !important; gap:8px !important;
