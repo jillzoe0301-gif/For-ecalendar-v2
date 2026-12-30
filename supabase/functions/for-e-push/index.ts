@@ -280,7 +280,7 @@ async function handleRequest(req: Request) {
       const { data: canWrite, error: permissionError } = await userClient.rpc("for_e_can_write_schedule_by_id", { target_schedule_id: scheduleId });
       if (permissionError || canWrite !== true) return json({ error: "Schedule notification not authorized." }, 403);
       const { data: recorded, error: eventError } = await service.from("push_schedule_events")
-        .select("event_id, actor_profile_id, event_type, occurred_at, claimed_at, changed_fields, previous_timing, previous_assignees")
+        .select("event_id, actor_profile_id, event_type, occurred_at, claimed_at, changed_fields, previous_timing, previous_assignees, reassignment")
         .eq("schedule_id", scheduleId)
         .order("occurred_at", { ascending: false })
         .order("event_id", { ascending: false })
@@ -308,10 +308,14 @@ async function handleRequest(req: Request) {
         if (JSON.stringify(current) !== JSON.stringify(previous)) actualChanges.push("執行／通知人員");
         if (eventType === "updated" && recorded.event_type === "updated" && !actualChanges.length) return json({ok:true,sent:0,skipped:"no-effective-change"});
       }
-      const staffIds = [...new Set((assignees || [])
+      const reassignment = eventType === "updated" ? recorded.reassignment : null;
+      const existingStaffIds = [...new Set((assignees || [])
         .filter((item: any) => ["executor", "follow_up", "admin_notice"].includes(String(item.assignee_type || "executor")))
         .map((item: any) => String(item.staff_id || ""))
         .filter(Boolean))];
+      const staffIds = reassignment
+        ? [...new Set([String(reassignment.to_staff || ""), reassignment.mode !== "shared" ? String(reassignment.from_staff || "") : ""].filter(Boolean))]
+        : existingStaffIds;
       if (!staffIds.length) return json({ ok: true, sent: 0, skipped: 0 });
 
       const { data: recipientProfiles, error: recipientError } = await service
@@ -326,6 +330,7 @@ async function handleRequest(req: Request) {
         .map((item: any) => String(item.profile_id)))];
       if (!recipientIds.length) return json({ ok: true, sent: 0, skipped: 0 });
 
+      const recipientStaff = new Map((recipientProfiles || []).map((item: any) => [String(item.profile_id), String(item.staff_id)]));
       const preferenceColumn = eventType === "created"
         ? "notify_new_schedule"
         : eventType === "updated"
@@ -377,7 +382,17 @@ async function handleRequest(req: Request) {
       let removed = 0;
       const results = await Promise.all((eligible as any[]).map(async row => {
         try {
-          await sendToSubscription(applicationServer, row, payload);
+          const wasReassigned = reassignment && recipientStaff.get(String(row.profile_id)) === reassignment.from_staff;
+          const reassignmentTitle = wasReassigned
+            ? (reassignment.mode === "track" ? "FOR-e｜行程已轉派，請追蹤" : "FOR-e｜已移出行程")
+            : (reassignment?.mode === "shared" ? "FOR-e｜新增共同執行行程" : "FOR-e｜行程已轉派給您");
+          await sendToSubscription(applicationServer, row, reassignment ? {
+            ...payload,
+            title: reassignmentTitle,
+            body: wasReassigned && reassignment.mode === "transfer"
+              ? bodyLines[0] + "\n原指派已移除。"
+              : payload.body
+          } : payload);
           sent += 1;
         } catch (error) {
           if (typeof (error as any)?.isGone === "function" && (error as any).isGone()) {
